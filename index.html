@@ -49,15 +49,18 @@
                 <h1 class="text-2xl font-bold">Análisis de Estrategias</h1>
                 <p class="text-gray-400 text-sm">Importa tus informes de MT5 para comparar sistemas.</p>
             </div>
-            <div class="flex gap-4">
-                <label id="offsetControl" class="hidden text-xs text-gray-400">Ajuste horario del backtest <select id="timeOffset" onchange="setTimeOffset(this.value)" class="block bg-panel border border-panel text-white rounded-lg px-3 py-2 text-sm"></select></label>
-                <select id="strategySelect" onchange="activeIdx=+this.value;tradePage=0;updateDashboard();" class="hidden bg-panel border border-panel text-white rounded-lg px-3 py-2 text-sm"></select>
-                <input type="file" id="fileInput" multiple accept=".html,.htm" class="hidden">
-                <button onclick="document.getElementById('fileInput').click()" class="bg-accent hover:bg-blue-600 text-white px-4 py-2 rounded-lg flex items-center gap-2 transition-colors">
+            <div class="flex flex-wrap gap-4">
+                <button id="loginBtn" onclick="cloudLogin()" class="bg-panel px-3 py-2 rounded-lg" disabled>Entrar con Google</button>
+                <button id="logoutBtn" onclick="cloudLogout()" class="hidden bg-panel px-3 py-2 rounded-lg">Cerrar sesión</button>
+                <button id="refreshBtn" onclick="cloudRefresh()" class="hidden bg-panel px-3 py-2 rounded-lg">Sincronizar</button>
+                <input type="file" id="fileInput" disabled multiple accept=".html,.htm" class="hidden">
+                <button id="importBtn" disabled onclick="document.getElementById('fileInput').click()" class="bg-accent hover:bg-blue-600 text-white px-4 py-2 rounded-lg flex items-center gap-2 transition-colors">
                     <i data-lucide="upload" class="w-4 h-4"></i> Importar informes (HTML)
                 </button>
             </div>
         </div>
+        <p id="cloudStatus" class="text-sm text-gray-400 mb-4" role="status">Conectando con Firebase…</p>
+        <section id="strategyManager" class="hidden glass-panel p-4 mb-6"><div class="flex flex-wrap items-center gap-3 mb-3"><h2 class="font-bold mr-auto">Estrategias</h2><button onclick="selectAll(true)" class="bg-panel px-3 py-1 rounded">Todas</button><button onclick="selectAll(false)" class="bg-panel px-3 py-1 rounded">Ninguna</button><label class="text-sm">Capital <select id="capitalMode" onchange="refreshViews()" class="bg-panel p-2 rounded"><option value="shared">Compartido</option><option value="separate">Independiente</option></select></label><label class="text-sm">Base compartida (USD) <input id="sharedCapital" type="number" min="0.01" step="any" placeholder="Automática" onchange="refreshViews()" class="bg-panel p-2 rounded w-32"></label></div><p id="capitalNote" class="text-xs text-gray-400 mb-3"></p><div id="strategyRows" class="space-y-2"></div></section>
         <div id="emptyState" class="glass-panel p-12 text-center flex flex-col items-center justify-center border-dashed border-2 border-panel mb-8">
             <i data-lucide="file-box" class="w-16 h-16 text-gray-500 mb-4"></i>
             <h2 class="text-xl font-semibold mb-2">No hay datos cargados</h2>
@@ -67,8 +70,8 @@
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4" id="kpiGrid"></div>
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <div class="glass-panel p-6">
-                    <h3 class="text-lg font-semibold mb-4">Curva de capital (equidad)</h3>
-                    <canvas id="equityChart"></canvas>
+                    <h3 class="text-lg font-semibold mb-4">Curva de rendimiento realizado</h3>
+                    <div class="flex flex-wrap gap-2 mb-3"><select id="curveMode" onchange="updateEquityChart()" class="bg-panel p-2 rounded text-sm"><option value="both">Ambas</option><option value="individual">Individuales</option><option value="combined">Combinada</option></select><select id="curveUnit" onchange="updateEquityChart()" class="bg-panel p-2 rounded text-sm"><option value="usd">USD</option><option value="pct">%</option></select></div><canvas id="equityChart"></canvas>
                 </div>
                 <div class="glass-panel p-6">
                     <h3 class="text-lg font-semibold mb-4">Resultado por día de la semana</h3>
@@ -85,7 +88,7 @@
                             <th class="px-4 py-3">Operaciones</th>
                             <th class="px-4 py-3">Tasa de acierto</th>
                             <th class="px-4 py-3">Factor de beneficio</th>
-                            <th class="px-4 py-3">Reducción máxima</th>
+                            <th class="px-4 py-3">Drawdown del informe</th>
                             <th class="px-4 py-3">Beneficio esperado</th>
                         </tr>
                     </thead>
@@ -104,7 +107,7 @@
             <div class="glass-panel overflow-x-auto">
                 <table class="w-full text-left text-sm text-gray-300">
                     <thead class="text-xs uppercase bg-panel text-gray-400"><tr>
-                        <th class="px-4 py-3">Símbolo</th><th class="px-4 py-3">Dirección</th><th class="px-4 py-3 text-right">Volumen</th>
+                        <th class="px-4 py-3">Estrategia</th><th class="px-4 py-3">Símbolo</th><th class="px-4 py-3">Dirección</th><th class="px-4 py-3 text-right">Volumen</th>
                         <th class="px-4 py-3">Apertura</th><th class="px-4 py-3">Cierre</th><th class="px-4 py-3 text-right">Precio ap.</th><th class="px-4 py-3 text-right">Precio cierre</th>
                         <th class="px-4 py-3 text-right">Beneficio</th><th class="px-4 py-3 text-right">Comisión</th><th class="px-4 py-3 text-right">Swap</th><th class="px-4 py-3 text-right">Beneficio neto</th><th class="px-4 py-3">Comentario</th>
                     </tr></thead>
@@ -154,10 +157,10 @@
                 <div class="flex justify-between items-center gap-3 mb-5"><div><h2 id="dayDetailTitle" class="text-xl font-bold"></h2><p id="dayDetailSubtitle" class="text-sm text-gray-400 mt-1"></p></div><button id="closeDayButton" onclick="closeDayDetail()" class="bg-panel px-3 py-2 rounded-lg" aria-label="Volver al calendario">✕</button></div>
                 <div id="dayDetailSummary" class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5"></div>
                 <h3 class="font-semibold mb-2">Operaciones cerradas en el día</h3>
-                <div class="overflow-x-auto"><table class="w-full text-sm text-left whitespace-nowrap"><thead class="bg-panel text-gray-400 text-xs"><tr><th class="p-2">Instrumento</th><th class="p-2">Dirección</th><th class="p-2">Volumen</th><th class="p-2">Apertura</th><th class="p-2">Cierre</th><th class="p-2">Precio entrada</th><th class="p-2">Precio salida</th><th class="p-2">Ganancia neta</th></tr></thead><tbody id="dayTradeBody"></tbody></table></div>
+                <div class="overflow-x-auto"><table class="w-full text-sm text-left whitespace-nowrap"><thead class="bg-panel text-gray-400 text-xs"><tr><th class="p-2">Estrategia</th><th class="p-2">Instrumento</th><th class="p-2">Dirección</th><th class="p-2">Volumen</th><th class="p-2">Apertura</th><th class="p-2">Cierre</th><th class="p-2">Precio entrada</th><th class="p-2">Precio salida</th><th class="p-2">Ganancia neta</th></tr></thead><tbody id="dayTradeBody"></tbody></table></div>
                 <p class="text-xs text-gray-400 mt-3">El neto de cada operación incluye la comisión y el swap de entrada y salida. El resultado diario contabiliza los movimientos en la fecha en que fueron registrados; puede diferir del neto de las operaciones cerradas.</p>
                 <h3 class="font-semibold mt-6 mb-2">Movimientos contabilizados en el día</h3>
-                <div class="overflow-x-auto"><table class="w-full text-sm text-left whitespace-nowrap"><thead class="bg-panel text-gray-400 text-xs"><tr><th class="p-2">Hora</th><th class="p-2">Instrumento</th><th class="p-2">Tipo / dirección</th><th class="p-2">Precio</th><th class="p-2">Comisión</th><th class="p-2">Swap</th><th class="p-2">Neto</th></tr></thead><tbody id="dayDealBody"></tbody></table></div>
+                <div class="overflow-x-auto"><table class="w-full text-sm text-left whitespace-nowrap"><thead class="bg-panel text-gray-400 text-xs"><tr><th class="p-2">Estrategia</th><th class="p-2">Hora</th><th class="p-2">Instrumento</th><th class="p-2">Tipo / dirección</th><th class="p-2">Precio</th><th class="p-2">Comisión</th><th class="p-2">Swap</th><th class="p-2">Neto</th></tr></thead><tbody id="dayDealBody"></tbody></table></div>
             </section>
         </div>
     </main>
@@ -170,54 +173,43 @@
         let loadedData = [];
         let activeIdx = 0, currentView = 'dashboard', tradePage = 0;
         let calendarYear = null, calendarMonth = null;
-        const cur = () => loadedData[activeIdx];
+        const selected = () => loadedData.filter(d=>d.selected !== false);
+        const sumField = (a,k)=>a.reduce((n,x)=>n+(Number(x[k])||0),0);
+        const dated = x => /^\d{4}\.\d{2}\.\d{2}/.test(x||'');
+        const chronological = (a,b)=>String(a.time||a.closeTime||'').localeCompare(String(b.time||b.closeTime||''));
+        const nameOf = d=>d.name||d.fileName;
+        function capitalBase(ds=selected()) {
+            if(document.getElementById('capitalMode').value==='separate') return sumField(ds,'initial');
+            const manual=Number(document.getElementById('sharedCapital').value);
+            return manual>0?manual:(ds[0]?.initial||0);
+        }
+        function events(ds) {return ds.flatMap(d=>d.deals.filter(t=>t.type!=='balance'&&dated(t.time)).map(t=>({...t,source:d}))).sort(chronological);}
+        function curveRows(ds) {let acc=0;const groups=new Map();for(const t of events(ds)) groups.set(t.time,(groups.get(t.time)||0)+t.profit);return [...groups].map(([time,pnl])=>({time,pnl,acc:acc+=pnl}));}
+        function cur(){const ds=selected();if(!ds.length)return null;
+            const deals=events(ds), trades=ds.flatMap(d=>d.trades.map(t=>({...t,source:d}))).sort(chronological);
+            let peak=0,dd=0;for(const r of curveRows(ds)){peak=Math.max(peak,r.acc);dd=Math.max(dd,peak-r.acc);}
+            const wins=trades.filter(t=>t.net>0),losses=trades.filter(t=>t.net<0),loss=-sumField(losses,'net');
+            const netProfit=sumField(deals,'profit');
+            return {fileName:ds.map(nameOf).join(' + '),deals,trades,initial:capitalBase(ds),netProfit,totalTrades:trades.length,winRate:trades.length?wins.length/trades.length*100:0,profitFactor:loss?sumField(wins,'net')/loss:wins.length?Infinity:0,expectancy:trades.length?netProfit/trades.length:0,maxDrawdown:dd};
+        }
         let selectedDay = null, dayTrigger = null;
         const escapeHtml = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
         const offsetLabel = n => `${n > 0 ? '+' : ''}${n} h`;
-        document.getElementById('timeOffset').innerHTML = Array.from({length:47}, (_,i) => i-23).map(n => `<option value="${n}">${offsetLabel(n)}</option>`).join('');
+
         function adjustedTime(value, data = cur()) {
             const m = String(value || '').match(/^(\d{4})\.(\d{2})\.(\d{2})(?:\s+(\d{2}):(\d{2})(?::(\d{2}))?)?$/);
             if (!m) return value || '';
             const dt = new Date(Date.UTC(+m[1], +m[2]-1, +m[3], +(m[4]||0) + (data?.timeOffset || 0), +(m[5]||0), +(m[6]||0)));
             return dt.toISOString().slice(0,19).replace('T',' ').replace(/-/g,'.');
         }
-        function setTimeOffset(value) {
-            const d = cur(), n = Number(value);
-            if (!d || !Number.isInteger(n) || Math.abs(n)>23) return;
-            d.timeOffset = n;
-            updateDashboard();
-            if (document.getElementById('monthlyCalendarBackdrop').classList.contains('open')) renderMonthlyCalendar();
-            if (selectedDay !== null) renderDayDetail();
-        }
         const VIEWS = { dashboard: 'dashboard', trades: 'view-trades', analisis: 'view-analisis' };
         const colors = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6'];
         const formatCurrency = (val) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(val);
 
-        document.getElementById('fileInput').addEventListener('change', async (e) => {
-            const files = e.target.files;
-            if (files.length === 0) return;
-            loadedData = [];
-            for (const file of files) {
-                try {
-                    const text = await readReportFile(file);
-                    const parsed = parseMT5Report(text, file.name);
-                    parsed.color = colors[loadedData.length % colors.length];
-                    loadedData.push(parsed);
-                } catch (err) {
-                    console.error('Error leyendo', file.name, err);
-                    alert('No se pudo leer ' + file.name);
-                }
-            }
-            if (loadedData.length) {
-                activeIdx = 0; tradePage = 0;
-                const sel = document.getElementById('strategySelect');
-                sel.innerHTML = loadedData.map((d, i) => `<option value="${i}">${escapeHtml(d.fileName)}</option>`).join('');
-                updateDashboard();
-            }
-            showView(currentView);
-            e.target.value = '';
+        document.getElementById('fileInput').addEventListener('change', async e=>{
+            const files=[...e.target.files]; e.target.value=''; if(!files.length)return;
+            await cloudImport(files);
         });
-
         // Los reportes de MT5 suelen venir en UTF-16 LE: file.text() (UTF-8) los corrompe.
 async function readReportFile(file) {
             const buf = await file.arrayBuffer();
@@ -343,9 +335,8 @@ async function readReportFile(file) {
             }
 
             if (deals.length === 0) {
-                const initial = firstNum(getValue([/^initial deposit$/, /^deposito inicial$/])) || 10000;
-                deals.push({ time: 'Inicio', profit: 0, balance: initial });
-                deals.push({ time: 'Fin', profit: netProfit, balance: initial + netProfit });
+                throw new Error("Informe sin tabla de transacciones reconocible");
+                
             }
 
             console.log('[MT5]', fileName, { netProfit, totalTrades, profitFactor, maxDrawdown, winRate, expectancy, deals: deals.length });
@@ -371,10 +362,10 @@ async function readReportFile(file) {
 
         function showView(v) {
             currentView = v;
-            const has = loadedData.length > 0;
+            const has = selected().length > 0;
             document.getElementById('emptyState').classList.toggle('hidden', has);
             Object.entries(VIEWS).forEach(([k, id]) => document.getElementById(id).classList.toggle('hidden', !has || k !== v));
-            document.getElementById('strategySelect').classList.toggle('hidden', loadedData.length < 2);
+
             document.querySelectorAll('.nav-link').forEach(a => {
                 const on = a.dataset.view === v;
                 a.classList.toggle('bg-panel', on); a.classList.toggle('text-accent', on);
@@ -384,8 +375,7 @@ async function readReportFile(file) {
         }
 
         function updateDashboard() {
-            document.getElementById("offsetControl").classList.toggle("hidden", !cur());
-            if (cur()) document.getElementById("timeOffset").value = cur().timeOffset || 0;
+            if (!cur()) return;
             updateKPIs();
             updateSummaryTable();
             updateTradesTable();
@@ -408,10 +398,10 @@ async function readReportFile(file) {
             document.getElementById('nextBtn').disabled = tradePage >= pages - 1;
             document.getElementById('tradesBody').innerHTML = slice.map(t => `
                 <tr class="border-b border-panel hover:bg-panel/50 whitespace-nowrap">
-                    <td class="px-4 py-3 font-medium text-white">${escapeHtml(t.symbol)}</td>
+                    <td class="px-4 py-3">${escapeHtml(nameOf(t.source))}</td><td class="px-4 py-3 font-medium text-white">${escapeHtml(t.symbol)}</td>
                     <td class="px-4 py-3"><span class="px-2 py-0.5 rounded text-xs font-semibold ${t.direction === 'Largo' ? 'bg-success/20 text-success' : 'bg-danger/20 text-danger'}">${t.direction}</span></td>
                     <td class="px-4 py-3 text-right">${t.volume.toFixed(2)}</td>
-                    <td class="px-4 py-3">${escapeHtml(adjustedTime(t.openTime,d))}</td><td class="px-4 py-3">${escapeHtml(adjustedTime(t.closeTime,d))}</td>
+                    <td class="px-4 py-3">${escapeHtml(adjustedTime(t.openTime,t.source))}</td><td class="px-4 py-3">${escapeHtml(adjustedTime(t.closeTime,t.source))}</td>
                     <td class="px-4 py-3 text-right">${t.openPrice}</td><td class="px-4 py-3 text-right">${t.closePrice}</td>
                     <td class="px-4 py-3 text-right ${col(t.profit)}">${f(t.profit)}</td>
                     <td class="px-4 py-3 text-right text-gray-500">${f(t.commission)}</td>
@@ -426,7 +416,7 @@ async function readReportFile(file) {
             const meses = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
             const by = {};
             d.deals.forEach(x => {
-                const m = adjustedTime(x.time,d).match(/^(\d{4})\.(\d{2})\.(\d{2})/);
+                const m = String(x.time||'').match(/^(\d{4})\.(\d{2})\.(\d{2})/);
                 if (!m || x.type === 'balance') return;
                 by[m[1]] ||= Array(12).fill(null);
                 by[m[1]][+m[2] - 1] = (by[m[1]][+m[2] - 1] || 0) + x.profit;
@@ -443,7 +433,7 @@ async function readReportFile(file) {
                 const bg = v >= 0 ? `rgba(16,185,129,${a})` : `rgba(239,68,68,${a})`;
                 const pct = d.initial ? (v / d.initial * 100) : 0;
                 const clickable = year !== undefined && month !== undefined;
-                return `<td ${clickable ? `class="month-cell px-3 py-3 ${v >= 0 ? 'text-success' : 'text-danger'}" role="button" tabindex="0" title="Ver detalle diario de ${meses[month]} ${year}" data-calendar-year="${year}" data-calendar-month="${month}" onclick="openMonthlyCalendar(${year},${month})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openMonthlyCalendar(${year},${month})}"` : `class="px-3 py-3 ${v >= 0 ? 'text-success' : 'text-danger'}"`} style="background:${bg}"><div class="font-bold">${money(v)}</div><div class="text-xs opacity-70">${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%</div>${clickable ? '<div class="text-[10px] opacity-60 mt-1">Ver calendario ↗</div>' : ''}</td>`;
+                return `<td ${clickable ? `class="month-cell px-3 py-3 ${v >= 0 ? 'text-success' : 'text-danger'}" role="button" tabindex="0" title="Ver detalle diario de ${meses[month]} ${year}" data-calendar-year="${year}" data-calendar-month="${month}" onclick="openMonthlyCalendar(${year},${month})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openMonthlyCalendar(${year},${month})}"` : `class="px-3 py-3 ${v >= 0 ? 'text-success' : 'text-danger'}"`} style="background:${clickable?bg:v>=0?'#ffffff':'#000000'};${clickable?'':v>=0?'color:#111827':'color:#ffffff'}"><div class="font-bold">${money(v)}</div><div class="text-xs opacity-70">${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%</div>${clickable ? '<div class="text-[10px] opacity-60 mt-1">Ver calendario ↗</div>' : ''}</td>`;
             };
             const head = `<tr class="text-xs text-gray-400 uppercase"><th></th>${meses.map(m => `<th class="py-2">${m}</th>`).join('')}<th>Total</th></tr>`;
             const body = years.map(y => `<tr><th class="px-3 text-white">${y}</th>${by[y].map((v, i) => cell(v, max, y, i)).join('')}${cell(sum(by[y]), max * 4)}</tr>`).join('');
@@ -456,7 +446,7 @@ async function readReportFile(file) {
             const days = {};
             let total = 0, operations = 0;
             (d?.deals || []).forEach(deal => {
-                const m = adjustedTime(deal.time,d).match(/^(\d{4})\.(\d{2})\.(\d{2})/);
+                const m = String(deal.time||'').match(/^(\d{4})\.(\d{2})\.(\d{2})/);
                 if (!m || deal.type === 'balance' || +m[1] !== year || (+m[2] - 1) !== month) return;
                 const day = +m[3];
                 if (!days[day]) days[day] = { profit: 0, operations: 0 };
@@ -544,7 +534,7 @@ async function readReportFile(file) {
         function renderDayDetail() {
             const d = cur(); if (!d || selectedDay === null) return;
             const key = `${calendarYear}.${String(calendarMonth+1).padStart(2,'0')}.${String(selectedDay).padStart(2,'0')}`;
-            const sameDay = value => adjustedTime(value,d).slice(0,10) === key;
+            const sameDay = value => String(value||'').slice(0,10) === key;
             const trades = d.trades.filter(t => sameDay(t.closeTime));
             const deals = d.deals.filter(t => t.type !== 'balance' && sameDay(t.time));
             const sum = (rows,field) => rows.reduce((a,t)=>a+(t[field]||0),0);
@@ -554,10 +544,10 @@ async function readReportFile(file) {
             const row = cells => `<tr class="border-b border-panel hover:bg-panel/50">${cells.map(cell).join('')}</tr>`;
             const txt = v => escapeHtml(v === null || v === undefined || v === '' ? '—' : v);
             document.getElementById('dayDetailTitle').textContent = `Detalle del ${selectedDay}/${calendarMonth+1}/${calendarYear}`;
-            document.getElementById('dayDetailSubtitle').textContent = `${d.fileName} · Ajuste horario: ${offsetLabel(d.timeOffset || 0)}`;
+            document.getElementById('dayDetailSubtitle').textContent = `${d.fileName} · Fechas estadísticas originales del servidor; horas mostradas con ajuste individual`;
             document.getElementById('dayDetailSummary').innerHTML = [['Resultado diario',money(sum(deals,'profit'))],['Operaciones cerradas',trades.length],['Neto de operaciones cerradas',money(sum(trades,'net'))]].map(([label,value])=>`<div class="bg-slate-900/70 p-3 rounded-lg"><div class="text-xs text-gray-400">${label}</div><div class="font-bold text-lg mt-1">${value}</div></div>`).join('');
-            document.getElementById('dayTradeBody').innerHTML = trades.map(t=>row([txt(t.symbol),txt(t.direction),txt(t.volume),txt(adjustedTime(t.openTime,d)),txt(adjustedTime(t.closeTime,d)),txt(t.openTime ? t.openPrice : null),txt(t.closePrice),money(t.net)])).join('') || '<tr><td colspan="8" class="p-3 text-gray-400">No hay operaciones cerradas en este día.</td></tr>';
-            document.getElementById('dayDealBody').innerHTML = deals.map(t=>row([txt(adjustedTime(t.time,d)),txt(t.symbol),txt([t.type,t.dir].filter(Boolean).join(' / ')),txt(t.price),money(t.commission||0),money(t.swap||0),money(t.profit)])).join('') || '<tr><td colspan="7" class="p-3 text-gray-400">Sin movimientos.</td></tr>';
+            document.getElementById('dayTradeBody').innerHTML = trades.map(t=>row([txt(nameOf(t.source)),txt(t.symbol),txt(t.direction),txt(t.volume),txt(adjustedTime(t.openTime,t.source)),txt(adjustedTime(t.closeTime,t.source)),txt(t.openTime ? t.openPrice : null),txt(t.closePrice),money(t.net)])).join('') || '<tr><td colspan="9" class="p-3 text-gray-400">No hay operaciones cerradas en este día.</td></tr>';
+            document.getElementById('dayDealBody').innerHTML = deals.map(t=>row([txt(nameOf(t.source)),txt(adjustedTime(t.time,t.source)),txt(t.symbol),txt([t.type,t.dir].filter(Boolean).join(' / ')),txt(t.price),money(t.commission||0),money(t.swap||0),money(t.profit)])).join('') || '<tr><td colspan="8" class="p-3 text-gray-400">Sin movimientos.</td></tr>';
         }
         function updateKPIs() {
             const kpiGrid = document.getElementById('kpiGrid');
@@ -569,7 +559,7 @@ async function readReportFile(file) {
                 { label: 'Operaciones', value: d.totalTrades, color: 'text-white' },
                 { label: 'Tasa de acierto', value: d.winRate.toFixed(2) + '%', color: 'text-white' },
                 { label: 'Factor de beneficio', value: d.profitFactor.toFixed(2), color: 'text-white' },
-                { label: 'Reducción máxima', value: formatCurrency(d.maxDrawdown), color: 'text-danger' },
+                { label: 'Drawdown de balance', value: formatCurrency(d.maxDrawdown), color: 'text-danger' },
                 { label: 'Beneficio esperado', value: formatCurrency(d.expectancy), color: d.expectancy >= 0 ? 'text-success' : 'text-danger' },
             ];
             kpis.forEach(k => {
@@ -580,10 +570,10 @@ async function readReportFile(file) {
         function updateSummaryTable() {
             const tbody = document.getElementById('summaryTableBody');
             tbody.innerHTML = '';
-            loadedData.forEach(d => {
+            selected().forEach(d => {
                 tbody.innerHTML += `
                     <tr class="border-b border-panel hover:bg-panel/50 transition-colors">
-                        <td class="px-4 py-3 font-medium text-white flex items-center gap-2"><div class="w-3 h-3 rounded-full" style="background-color:${d.color}"></div>${escapeHtml(d.fileName)}</td>
+                        <td class="px-4 py-3 font-medium text-white flex items-center gap-2"><div class="w-3 h-3 rounded-full" style="background-color:${d.color}"></div>${escapeHtml(nameOf(d))}</td>
                         <td class="px-4 py-3 ${d.netProfit >= 0 ? 'text-success' : 'text-danger'}">${formatCurrency(d.netProfit)}</td>
                         <td class="px-4 py-3">${d.totalTrades}</td>
                         <td class="px-4 py-3">${d.winRate.toFixed(2)}%</td>
@@ -595,24 +585,22 @@ async function readReportFile(file) {
         }
 
         function updateEquityChart() {
-            const ctx = document.getElementById('equityChart').getContext('2d');
-            const maxDeals = Math.max(...loadedData.map(d => d.deals.length));
-            const datasets = loadedData.map(d => ({
-                label: d.fileName, data: d.deals.map(x => x.balance), borderColor: d.color,
-                backgroundColor: d.color + '20', borderWidth: 2, pointRadius: 0, fill: true, tension: 0.1
-            }));
-            if (equityChart) equityChart.destroy();
-            equityChart = new Chart(ctx, {
-                type: 'line',
-                data: { labels: Array.from({ length: maxDeals }, (_, i) => i + 1), datasets },
-                options: {
-                    responsive: true, interaction: { mode: 'index', intersect: false },
-                    plugins: { legend: { labels: { color: '#94a3b8' } } },
-                    scales: { x: { grid: { color: '#1e293b' }, ticks: { color: '#94a3b8' } }, y: { grid: { color: '#1e293b' }, ticks: { color: '#94a3b8' } } }
-                }
-            });
+            const ds=selected();if(!ds.length)return;
+            const mode=document.getElementById('curveMode').value, pct=document.getElementById('curveUnit').value==='pct';
+            const times=[...new Set(events(ds).map(t=>t.time))].sort();
+            const stamp=t=>Date.parse(t.replace(/\./g,'-').replace(' ','T')+'Z');
+            const datasets=[];
+            function add(label,group,color,base){
+                const values=new Map(curveRows(group).map(r=>[r.time,r.acc]));let acc=0;
+                const data=times.map(t=>{if(values.has(t))acc=values.get(t);return {x:stamp(t),y:pct?(base>0?acc/base*100:null):acc};});
+                if(data.length)data.unshift({x:data[0].x-1000,y:0});
+                datasets.push({label,data,borderColor:color,pointRadius:0,borderWidth:2,stepped:'after',fill:false});
+            }
+            if(mode!=='combined')ds.forEach(d=>add(nameOf(d),[d],d.color,d.initial));
+            if(mode!=='individual'&&(ds.length>1||mode==='combined'))add('Combinada',ds,'#f8fafc',capitalBase(ds));
+            if(equityChart)equityChart.destroy();
+            equityChart=new Chart(document.getElementById('equityChart'),{type:'line',data:{datasets},options:{responsive:true,interaction:{mode:'nearest',intersect:false},plugins:{legend:{labels:{color:'#94a3b8'}},tooltip:{callbacks:{title:items=>items.length?new Date(items[0].parsed.x).toISOString().slice(0,19).replace('T',' '):''}}},scales:{x:{type:'linear',ticks:{color:'#94a3b8',callback:v=>new Date(v).toISOString().slice(0,10)},grid:{color:'#1e293b'}},y:{ticks:{color:'#94a3b8',callback:v=>pct?v+'%':formatCurrency(v)},grid:{color:'#1e293b'}}}}});
         }
-
         function updateWeekdayChart() {
             const ctx = document.getElementById('weekdayChart').getContext('2d');
             const days = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
@@ -620,7 +608,7 @@ async function readReportFile(file) {
             const data = cur();
             if (!data) return;
             data.deals.forEach(deal => {
-                const m = adjustedTime(deal.time,data).match(/(\d{4})\.(\d{2})\.(\d{2})/);
+                const m = String(deal.time||'').match(/(\d{4})\.(\d{2})\.(\d{2})/);
                 if (!m) return;
                 const date = new Date(+m[1], +m[2] - 1, +m[3]); // fecha local, sin desfase de zona horaria
                 pnl[(date.getDay() + 6) % 7] += deal.profit;
@@ -635,6 +623,46 @@ async function readReportFile(file) {
                 }
             });
         }
+        function refreshViews(){
+            tradePage=0;renderManager();showView(currentView);updateDashboard();
+            if(document.getElementById('monthlyCalendarBackdrop').classList.contains('open')){if(cur()){renderMonthlyCalendar();if(selectedDay!==null)renderDayDetail();}else closeMonthlyCalendar();}
+        }
+        function renderManager(){
+            document.getElementById('strategyManager').classList.toggle('hidden',!loadedData.length);
+            document.getElementById('strategyRows').innerHTML=loadedData.map((d,i)=>`<div class="flex flex-wrap items-center gap-3 bg-slate-900/60 p-2 rounded"><input type="checkbox" aria-label="Seleccionar estrategia" ${d.selected!==false?'checked':''} onchange="toggleStrategy(${i},this.checked)"><span style="color:${d.color}">●</span><input aria-label="Nombre de estrategia" class="bg-panel p-2 rounded flex-1 min-w-32" value="${escapeHtml(nameOf(d))}" onchange="editStrategy(${i},'name',this.value)"><span class="text-xs text-gray-400">${escapeHtml(d.fileName)} · ${d.trades.length} ops.</span><label class="text-xs">Horario <select class="bg-panel p-2 rounded" onchange="editStrategy(${i},'timeOffset',Number(this.value))">${Array.from({length:47},(_,j)=>j-23).map(n=>`<option value="${n}" ${n===(d.timeOffset||0)?'selected':''}>${offsetLabel(n)}</option>`).join('')}</select></label><button class="text-red-400 p-2" onclick="removeStrategy(${i})">Eliminar</button></div>`).join('');
+            const ds=selected(),base=capitalBase(ds),mode=document.getElementById('capitalMode').value;
+            document.getElementById('capitalNote').textContent=`${ds.length} seleccionadas · Base: ${formatCurrency(base)} · ${mode==='shared'?'Capital compartido: base manual o depósito de la primera seleccionada.':'Capital independiente: suma de depósitos.'} Los porcentajes combinados son simulaciones; las fechas estadísticas no cambian con el ajuste horario.`;
+        }
+        function toggleStrategy(i,v){loadedData[i].selected=v;refreshViews();}
+        function selectAll(v){loadedData.forEach(d=>d.selected=v);refreshViews();}
+        async function editStrategy(i,key,value){const d=loadedData[i];if(!d)return; if(key==='name')value=String(value).trim().slice(0,150)||d.fileName; await cloudEdit(d,key,value);}
+        async function removeStrategy(i){const d=loadedData[i];if(d&&confirm('¿Eliminar de la nube '+nameOf(d)+'?'))await cloudRemove(d);}
+        window.appBridge={get:()=>loadedData,set:rows=>{loadedData=rows;refreshViews();},parse:parseMT5Report,read:readReportFile,colors,refresh:refreshViews};
     </script>
+    <script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-app.js';
+import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js';
+import {getFirestore,collection,doc,getDocsFromServer,writeBatch,updateDoc} from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js';
+const app=initializeApp({apiKey:'AIzaSyBsVZH9Oohcr2e9Xo_j4G-lMTEXMBwQX-8',authDomain:'metricasmt5.firebaseapp.com',projectId:'metricasmt5',storageBucket:'metricasmt5.firebasestorage.app',messagingSenderId:'870250859199',appId:'1:870250859199:web:67c58c50ad6139db5bd40a'});
+const auth=getAuth(app),db=getFirestore(app),bridge=window.appBridge;
+const el=id=>document.getElementById(id);let busy=false,ready=false;
+const status=msg=>el('cloudStatus').textContent=msg;
+function controls(){const signed=!!auth.currentUser;el('loginBtn').disabled=busy;el('loginBtn').classList.toggle('hidden',signed);for(const id of ['logoutBtn','refreshBtn']){el(id).classList.toggle('hidden',!signed);el(id).disabled=busy;}el('fileInput').disabled=el('importBtn').disabled=!signed||busy||!ready;el('strategyManager').inert=busy;}
+const reports=uid=>collection(db,'users',uid,'reports');
+const report=(uid,id)=>doc(reports(uid),id);
+const parts=(uid,id)=>collection(report(uid,id),'parts');
+const error=e=>{console.error(e);status('Error: '+(e.code||e.message||e));};
+async function run(fn){if(busy)return;busy=true;controls();try{await fn();}catch(e){error(e);}finally{busy=false;controls();}}
+async function load(uid){ready=false;controls();status('Recuperando informes…');const snap=await getDocsFromServer(reports(uid));const old=new Map(bridge.get().map(d=>[d.id,d.selected]));const rows=[];for(const entry of snap.docs){const meta=entry.data();const chunks=(await getDocsFromServer(parts(uid,entry.id))).docs.map(d=>d.data()).sort((a,b)=>a.index-b.index);if(chunks.length!==meta.count||chunks.some((c,i)=>c.index!==i))throw Error('Informe incompleto: '+meta.name);const data=JSON.parse(chunks.map(c=>c.text).join(''));rows.push({...data,id:entry.id,name:meta.name,timeOffset:meta.timeOffset||0,selected:old.get(entry.id)!==false,created:meta.created});}if(auth.currentUser?.uid!==uid)return;rows.sort((a,b)=>a.created-b.created||a.id.localeCompare(b.id));bridge.set(rows);ready=true;status(`${auth.currentUser.email} · ${rows.length} informes sincronizados`);}
+window.cloudLogin=()=>run(async()=>{await signInWithPopup(auth,new GoogleAuthProvider());});
+window.cloudLogout=()=>run(async()=>{await signOut(auth);});
+window.cloudRefresh=()=>run(async()=>{if(auth.currentUser)await load(auth.currentUser.uid);});
+onAuthStateChanged(auth,async user=>{ready=false;bridge.set([]);controls();if(!user){status('Inicia sesión con Google para importar y recuperar tus informes.');return;}try{await load(user.uid);}catch(e){error(e);}finally{controls();}});
+window.cloudImport=files=>run(async()=>{const uid=auth.currentUser?.uid;if(!uid||!ready)return;let failures=[];for(const file of files){try{status('Importando '+file.name+'…');const raw=await bridge.read(file);const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw));const id=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');if(bridge.get().some(d=>d.id===id))throw Error('Informe duplicado');const data=bridge.parse(raw,file.name);data.color=bridge.colors[bridge.get().length%bridge.colors.length];const json=JSON.stringify(data),chunks=[];for(let i=0;i<json.length;i+=100000)chunks.push(json.slice(i,i+100000));if(chunks.length>20)throw Error('Informe demasiado grande para una importación atómica');const batch=writeBatch(db);chunks.forEach((text,index)=>batch.set(doc(parts(uid,id),String(index)),{index,text}));const meta={name:file.name.replace(/\.html?$/i,''),timeOffset:0,count:chunks.length,created:Date.now()};batch.set(report(uid,id),meta);await batch.commit();bridge.set([...bridge.get(),{...data,...meta,id,selected:true}]);}catch(e){failures.push(file.name+': '+(e.code||e.message));}}status(failures.length?'Importación: '+failures.join(' | '):`${bridge.get().length} informes guardados en Firebase`);});
+window.cloudEdit=(d,key,value)=>run(async()=>{if(!ready||!auth.currentUser)return;try{await updateDoc(report(auth.currentUser.uid,d.id),{[key]:value});d[key]=value;status('Cambios guardados en Firebase');}finally{bridge.refresh();}});
+window.cloudRemove=d=>run(async()=>{if(!ready||!auth.currentUser)return;const uid=auth.currentUser.uid;const chunks=await getDocsFromServer(parts(uid,d.id));const batch=writeBatch(db);chunks.docs.forEach(c=>batch.delete(c.ref));batch.delete(report(uid,d.id));await batch.commit();bridge.set(bridge.get().filter(x=>x.id!==d.id));status('Informe eliminado de Firebase');});
+controls();
+
+</script>
 </body>
 </html>
