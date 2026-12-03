@@ -22,6 +22,10 @@
         .calendar-day.positive { background: rgba(16,185,129,.13); border-color: rgba(16,185,129,.25); }
         .calendar-day.negative { background: rgba(239,68,68,.13); border-color: rgba(239,68,68,.25); }
         .calendar-day.today { outline: 1px solid #3b82f6; outline-offset: -1px; }
+        .calendar-day.clickable { cursor:pointer; text-align:left; width:100%; }
+        .calendar-day.clickable:hover, .calendar-day.clickable:focus-visible { outline:1px solid #93c5fd; filter:brightness(1.2); }
+        .day-detail-backdrop { z-index:60; }
+        .day-detail-modal { width:min(100%,1200px); }
         .month-cell { cursor: pointer; transition: filter .15s, outline .15s; }
         .month-cell:hover { filter: brightness(1.22); outline: 1px solid #93c5fd; outline-offset: -2px; }
         @media (max-width: 640px) { .calendar-day { min-height: 78px; padding: .35rem; } .calendar-day .day-pnl { font-size: .7rem; } }
@@ -46,6 +50,7 @@
                 <p class="text-gray-400 text-sm">Importa tus informes de MT5 para comparar sistemas.</p>
             </div>
             <div class="flex gap-4">
+                <label id="offsetControl" class="hidden text-xs text-gray-400">Ajuste horario del backtest <select id="timeOffset" onchange="setTimeOffset(this.value)" class="block bg-panel border border-panel text-white rounded-lg px-3 py-2 text-sm"></select></label>
                 <select id="strategySelect" onchange="activeIdx=+this.value;tradePage=0;updateDashboard();" class="hidden bg-panel border border-panel text-white rounded-lg px-3 py-2 text-sm"></select>
                 <input type="file" id="fileInput" multiple accept=".html,.htm" class="hidden">
                 <button onclick="document.getElementById('fileInput').click()" class="bg-accent hover:bg-blue-600 text-white px-4 py-2 rounded-lg flex items-center gap-2 transition-colors">
@@ -140,8 +145,19 @@
                 <div class="flex flex-wrap gap-4 mt-4 text-xs text-gray-400">
                     <span><span class="inline-block w-2.5 h-2.5 rounded-sm bg-emerald-500 mr-1"></span>Ganancia</span>
                     <span><span class="inline-block w-2.5 h-2.5 rounded-sm bg-red-500 mr-1"></span>Pérdida</span>
-                    <span>Los días sin operaciones se muestran vacíos.</span>
+                    <span>Haz clic en un día con movimientos para ver su detalle.</span>
                 </div>
+            </section>
+        </div>
+        <div id="dayDetailBackdrop" class="calendar-backdrop day-detail-backdrop" role="dialog" aria-modal="true" aria-labelledby="dayDetailTitle" onclick="if(event.target===this) closeDayDetail()">
+            <section class="calendar-modal day-detail-modal p-5 sm:p-6">
+                <div class="flex justify-between items-center gap-3 mb-5"><div><h2 id="dayDetailTitle" class="text-xl font-bold"></h2><p id="dayDetailSubtitle" class="text-sm text-gray-400 mt-1"></p></div><button id="closeDayButton" onclick="closeDayDetail()" class="bg-panel px-3 py-2 rounded-lg" aria-label="Volver al calendario">✕</button></div>
+                <div id="dayDetailSummary" class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5"></div>
+                <h3 class="font-semibold mb-2">Operaciones cerradas en el día</h3>
+                <div class="overflow-x-auto"><table class="w-full text-sm text-left whitespace-nowrap"><thead class="bg-panel text-gray-400 text-xs"><tr><th class="p-2">Instrumento</th><th class="p-2">Dirección</th><th class="p-2">Volumen</th><th class="p-2">Apertura</th><th class="p-2">Cierre</th><th class="p-2">Precio entrada</th><th class="p-2">Precio salida</th><th class="p-2">Ganancia neta</th></tr></thead><tbody id="dayTradeBody"></tbody></table></div>
+                <p class="text-xs text-gray-400 mt-3">El neto de cada operación incluye la comisión y el swap de entrada y salida. El resultado diario contabiliza los movimientos en la fecha en que fueron registrados; puede diferir del neto de las operaciones cerradas.</p>
+                <h3 class="font-semibold mt-6 mb-2">Movimientos contabilizados en el día</h3>
+                <div class="overflow-x-auto"><table class="w-full text-sm text-left whitespace-nowrap"><thead class="bg-panel text-gray-400 text-xs"><tr><th class="p-2">Hora</th><th class="p-2">Instrumento</th><th class="p-2">Tipo / dirección</th><th class="p-2">Precio</th><th class="p-2">Comisión</th><th class="p-2">Swap</th><th class="p-2">Neto</th></tr></thead><tbody id="dayDealBody"></tbody></table></div>
             </section>
         </div>
     </main>
@@ -155,6 +171,24 @@
         let activeIdx = 0, currentView = 'dashboard', tradePage = 0;
         let calendarYear = null, calendarMonth = null;
         const cur = () => loadedData[activeIdx];
+        let selectedDay = null, dayTrigger = null;
+        const escapeHtml = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+        const offsetLabel = n => `${n > 0 ? '+' : ''}${n} h`;
+        document.getElementById('timeOffset').innerHTML = Array.from({length:47}, (_,i) => i-23).map(n => `<option value="${n}">${offsetLabel(n)}</option>`).join('');
+        function adjustedTime(value, data = cur()) {
+            const m = String(value || '').match(/^(\d{4})\.(\d{2})\.(\d{2})(?:\s+(\d{2}):(\d{2})(?::(\d{2}))?)?$/);
+            if (!m) return value || '';
+            const dt = new Date(Date.UTC(+m[1], +m[2]-1, +m[3], +(m[4]||0) + (data?.timeOffset || 0), +(m[5]||0), +(m[6]||0)));
+            return dt.toISOString().slice(0,19).replace('T',' ').replace(/-/g,'.');
+        }
+        function setTimeOffset(value) {
+            const d = cur(), n = Number(value);
+            if (!d || !Number.isInteger(n) || Math.abs(n)>23) return;
+            d.timeOffset = n;
+            updateDashboard();
+            if (document.getElementById('monthlyCalendarBackdrop').classList.contains('open')) renderMonthlyCalendar();
+            if (selectedDay !== null) renderDayDetail();
+        }
         const VIEWS = { dashboard: 'dashboard', trades: 'view-trades', analisis: 'view-analisis' };
         const colors = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6'];
         const formatCurrency = (val) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(val);
@@ -177,7 +211,7 @@
             if (loadedData.length) {
                 activeIdx = 0; tradePage = 0;
                 const sel = document.getElementById('strategySelect');
-                sel.innerHTML = loadedData.map((d, i) => `<option value="${i}">${d.fileName}</option>`).join('');
+                sel.innerHTML = loadedData.map((d, i) => `<option value="${i}">${escapeHtml(d.fileName)}</option>`).join('');
                 updateDashboard();
             }
             showView(currentView);
@@ -332,7 +366,7 @@ async function readReportFile(file) {
             });
             const first = deals[0];
             const initial = first ? (first.type === 'balance' ? first.balance : first.balance - first.profit) : 0;
-            return { fileName, netProfit, totalTrades, profitFactor, maxDrawdown, winRate, expectancy, deals, trades, initial };
+            return { timeOffset: 0, fileName, netProfit, totalTrades, profitFactor, maxDrawdown, winRate, expectancy, deals, trades, initial };
         }
 
         function showView(v) {
@@ -350,6 +384,8 @@ async function readReportFile(file) {
         }
 
         function updateDashboard() {
+            document.getElementById("offsetControl").classList.toggle("hidden", !cur());
+            if (cur()) document.getElementById("timeOffset").value = cur().timeOffset || 0;
             updateKPIs();
             updateSummaryTable();
             updateTradesTable();
@@ -372,16 +408,16 @@ async function readReportFile(file) {
             document.getElementById('nextBtn').disabled = tradePage >= pages - 1;
             document.getElementById('tradesBody').innerHTML = slice.map(t => `
                 <tr class="border-b border-panel hover:bg-panel/50 whitespace-nowrap">
-                    <td class="px-4 py-3 font-medium text-white">${t.symbol}</td>
+                    <td class="px-4 py-3 font-medium text-white">${escapeHtml(t.symbol)}</td>
                     <td class="px-4 py-3"><span class="px-2 py-0.5 rounded text-xs font-semibold ${t.direction === 'Largo' ? 'bg-success/20 text-success' : 'bg-danger/20 text-danger'}">${t.direction}</span></td>
                     <td class="px-4 py-3 text-right">${t.volume.toFixed(2)}</td>
-                    <td class="px-4 py-3">${t.openTime}</td><td class="px-4 py-3">${t.closeTime}</td>
+                    <td class="px-4 py-3">${escapeHtml(adjustedTime(t.openTime,d))}</td><td class="px-4 py-3">${escapeHtml(adjustedTime(t.closeTime,d))}</td>
                     <td class="px-4 py-3 text-right">${t.openPrice}</td><td class="px-4 py-3 text-right">${t.closePrice}</td>
                     <td class="px-4 py-3 text-right ${col(t.profit)}">${f(t.profit)}</td>
                     <td class="px-4 py-3 text-right text-gray-500">${f(t.commission)}</td>
                     <td class="px-4 py-3 text-right ${t.swap < 0 ? 'text-danger' : 'text-gray-500'}">${f(t.swap)}</td>
                     <td class="px-4 py-3 text-right font-semibold ${col(t.net)}">${f(t.net)}</td>
-                    <td class="px-4 py-3 text-gray-500">${t.comment}</td>
+                    <td class="px-4 py-3 text-gray-500">${escapeHtml(t.comment)}</td>
                 </tr>`).join('');
         }
 
@@ -390,7 +426,7 @@ async function readReportFile(file) {
             const meses = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
             const by = {};
             d.deals.forEach(x => {
-                const m = (x.time || '').match(/^(\d{4})\.(\d{2})\.(\d{2})/);
+                const m = adjustedTime(x.time,d).match(/^(\d{4})\.(\d{2})\.(\d{2})/);
                 if (!m || x.type === 'balance') return;
                 by[m[1]] ||= Array(12).fill(null);
                 by[m[1]][+m[2] - 1] = (by[m[1]][+m[2] - 1] || 0) + x.profit;
@@ -420,7 +456,7 @@ async function readReportFile(file) {
             const days = {};
             let total = 0, operations = 0;
             (d?.deals || []).forEach(deal => {
-                const m = (deal.time || '').match(/^(\d{4})\.(\d{2})\.(\d{2})/);
+                const m = adjustedTime(deal.time,d).match(/^(\d{4})\.(\d{2})\.(\d{2})/);
                 if (!m || deal.type === 'balance' || +m[1] !== year || (+m[2] - 1) !== month) return;
                 const day = +m[3];
                 if (!days[day]) days[day] = { profit: 0, operations: 0 };
@@ -441,12 +477,13 @@ async function readReportFile(file) {
         }
 
         function closeMonthlyCalendar() {
+            closeDayDetail();
             document.getElementById('monthlyCalendarBackdrop').classList.remove('open');
             document.removeEventListener('keydown', handleCalendarEscape);
         }
 
         function handleCalendarEscape(event) {
-            if (event.key === 'Escape') closeMonthlyCalendar();
+            if (event.key === 'Escape') { if (selectedDay !== null) closeDayDetail(); else closeMonthlyCalendar(); }
         }
 
         function shiftCalendarMonth(offset) {
@@ -482,16 +519,46 @@ async function readReportFile(file) {
                 const item = monthData.days[day];
                 const isToday = today.getFullYear() === calendarYear && today.getMonth() === calendarMonth && today.getDate() === day;
                 const dayClass = item ? (item.profit >= 0 ? 'positive' : 'negative') : '';
-                cells += `<div class="calendar-day ${dayClass} ${isToday ? 'today' : ''}">
+                cells += `<${item ? 'button type="button"' : 'div'} class="calendar-day ${dayClass} ${isToday ? 'today' : ''} ${item ? 'clickable' : ''}" ${item ? `onclick="openDayDetail(${day},this)" aria-label="Ver operaciones del día ${day}"` : ''}>
                     <div class="text-xs text-gray-400">${day}</div>
                     ${item ? `<div class="day-pnl text-sm font-bold mt-3 ${color(item.profit)}">${item.profit >= 0 ? '+' : ''}${money(item.profit)}</div><div class="text-[11px] text-gray-400 mt-1">Movimientos: ${item.operations}</div>` : '<div class="text-xs text-gray-600 mt-3">—</div>'}
-                </div>`;
+                </${item ? 'button' : 'div'}>`;
             }
             const trailing = (7 - ((mondayOffset + daysInMonth) % 7)) % 7;
             for (let i = 0; i < trailing; i++) cells += '<div class="calendar-day empty"></div>';
             document.getElementById('monthlyCalendarGrid').innerHTML = cells;
         }
 
+        function openDayDetail(day, trigger) {
+            selectedDay = day; dayTrigger = trigger;
+            renderDayDetail();
+            document.getElementById('dayDetailBackdrop').classList.add('open');
+            document.getElementById('closeDayButton').focus();
+        }
+        function closeDayDetail() {
+            document.getElementById('dayDetailBackdrop').classList.remove('open');
+            selectedDay = null;
+            if (dayTrigger?.isConnected) dayTrigger.focus();
+            dayTrigger = null;
+        }
+        function renderDayDetail() {
+            const d = cur(); if (!d || selectedDay === null) return;
+            const key = `${calendarYear}.${String(calendarMonth+1).padStart(2,'0')}.${String(selectedDay).padStart(2,'0')}`;
+            const sameDay = value => adjustedTime(value,d).slice(0,10) === key;
+            const trades = d.trades.filter(t => sameDay(t.closeTime));
+            const deals = d.deals.filter(t => t.type !== 'balance' && sameDay(t.time));
+            const sum = (rows,field) => rows.reduce((a,t)=>a+(t[field]||0),0);
+            const color = v => v >= 0 ? 'text-emerald-400' : 'text-red-400';
+            const money = v => `<span class="${color(v)}">${formatCurrency(v)}</span>`;
+            const cell = v => `<td class="p-2">${v}</td>`;
+            const row = cells => `<tr class="border-b border-panel hover:bg-panel/50">${cells.map(cell).join('')}</tr>`;
+            const txt = v => escapeHtml(v === null || v === undefined || v === '' ? '—' : v);
+            document.getElementById('dayDetailTitle').textContent = `Detalle del ${selectedDay}/${calendarMonth+1}/${calendarYear}`;
+            document.getElementById('dayDetailSubtitle').textContent = `${d.fileName} · Ajuste horario: ${offsetLabel(d.timeOffset || 0)}`;
+            document.getElementById('dayDetailSummary').innerHTML = [['Resultado diario',money(sum(deals,'profit'))],['Operaciones cerradas',trades.length],['Neto de operaciones cerradas',money(sum(trades,'net'))]].map(([label,value])=>`<div class="bg-slate-900/70 p-3 rounded-lg"><div class="text-xs text-gray-400">${label}</div><div class="font-bold text-lg mt-1">${value}</div></div>`).join('');
+            document.getElementById('dayTradeBody').innerHTML = trades.map(t=>row([txt(t.symbol),txt(t.direction),txt(t.volume),txt(adjustedTime(t.openTime,d)),txt(adjustedTime(t.closeTime,d)),txt(t.openTime ? t.openPrice : null),txt(t.closePrice),money(t.net)])).join('') || '<tr><td colspan="8" class="p-3 text-gray-400">No hay operaciones cerradas en este día.</td></tr>';
+            document.getElementById('dayDealBody').innerHTML = deals.map(t=>row([txt(adjustedTime(t.time,d)),txt(t.symbol),txt([t.type,t.dir].filter(Boolean).join(' / ')),txt(t.price),money(t.commission||0),money(t.swap||0),money(t.profit)])).join('') || '<tr><td colspan="7" class="p-3 text-gray-400">Sin movimientos.</td></tr>';
+        }
         function updateKPIs() {
             const kpiGrid = document.getElementById('kpiGrid');
             kpiGrid.innerHTML = '';
@@ -516,7 +583,7 @@ async function readReportFile(file) {
             loadedData.forEach(d => {
                 tbody.innerHTML += `
                     <tr class="border-b border-panel hover:bg-panel/50 transition-colors">
-                        <td class="px-4 py-3 font-medium text-white flex items-center gap-2"><div class="w-3 h-3 rounded-full" style="background-color:${d.color}"></div>${d.fileName}</td>
+                        <td class="px-4 py-3 font-medium text-white flex items-center gap-2"><div class="w-3 h-3 rounded-full" style="background-color:${d.color}"></div>${escapeHtml(d.fileName)}</td>
                         <td class="px-4 py-3 ${d.netProfit >= 0 ? 'text-success' : 'text-danger'}">${formatCurrency(d.netProfit)}</td>
                         <td class="px-4 py-3">${d.totalTrades}</td>
                         <td class="px-4 py-3">${d.winRate.toFixed(2)}%</td>
@@ -553,7 +620,7 @@ async function readReportFile(file) {
             const data = cur();
             if (!data) return;
             data.deals.forEach(deal => {
-                const m = (deal.time || '').match(/(\d{4})\.(\d{2})\.(\d{2})/);
+                const m = adjustedTime(deal.time,data).match(/(\d{4})\.(\d{2})\.(\d{2})/);
                 if (!m) return;
                 const date = new Date(+m[1], +m[2] - 1, +m[3]); // fecha local, sin desfase de zona horaria
                 pnl[(date.getDay() + 6) % 7] += deal.profit;
