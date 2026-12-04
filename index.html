@@ -41,6 +41,8 @@
             <a href="#" data-view="dashboard" onclick="showView('dashboard');return false;" class="nav-link flex items-center gap-3 px-3 py-2 rounded-lg"><i data-lucide="home" class="w-5 h-5"></i> Panel</a>
             <a href="#" data-view="trades" onclick="showView('trades');return false;" class="nav-link flex items-center gap-3 px-3 py-2 rounded-lg"><i data-lucide="list" class="w-5 h-5"></i> Inversiones</a>
             <a href="#" data-view="analisis" onclick="showView('analisis');return false;" class="nav-link flex items-center gap-3 px-3 py-2 rounded-lg"><i data-lucide="bar-chart-2" class="w-5 h-5"></i> Análisis</a>
+            <a href="#" data-view="correlation" onclick="showView('correlation');return false;" class="nav-link flex items-center gap-3 px-3 py-2 rounded-lg"><i data-lucide="grid-3x3" class="w-5 h-5"></i> Correlación</a>
+            <a href="#" data-view="projection" onclick="showView('projection');return false;" class="nav-link flex items-center gap-3 px-3 py-2 rounded-lg"><i data-lucide="chart-line" class="w-5 h-5"></i> Proyección</a>
         </nav>
     </aside>
     <main class="flex-1 overflow-y-auto p-8">
@@ -123,6 +125,27 @@
             </div>
         </div>
 
+        <div id="view-correlation" class="hidden space-y-6">
+          <div><h2 class="text-xl font-bold">Correlación</h2><p class="text-sm text-gray-400">Correlación de Pearson sobre resultados netos diarios realizados.</p></div>
+          <div class="glass-panel p-5 flex flex-wrap gap-4"><label class="text-sm">Agrupar por <select id="corrGroup" onchange="renderCorrelation()" class="bg-panel p-2 rounded"><option value="symbol">Instrumento</option><option value="strategy">Estrategia</option></select></label><label class="text-sm">Días analizados <select id="corrDays" onchange="renderCorrelation()" class="bg-panel p-2 rounded"><option value="union">Al menos uno operó (cero si el otro no operó)</option><option value="both">Ambos operaron</option></select></label></div>
+          <div class="glass-panel p-5 overflow-x-auto"><h3 class="font-bold mb-4">Matriz de correlación</h3><div id="corrMatrix"></div><p class="text-xs text-gray-400 mt-3">Verde: positiva · Rojo: negativa · Gris: cercana a cero · N/D: insuficiente o sin variación. Cada celda indica el número de días (n).</p></div>
+          <div class="glass-panel p-5"><h3 class="font-bold mb-3">Informe de correlación</h3><div id="corrReport" class="text-sm text-gray-300 space-y-3"></div></div>
+        </div>
+        <div id="view-projection" class="hidden space-y-6">
+          <div><h2 class="text-xl font-bold">Proyección · Monte Carlo</h2><p class="text-sm text-gray-400">Remuestreo con reemplazo de resultados históricos. No constituye una predicción.</p></div>
+          <div class="grid grid-cols-1 xl:grid-cols-2 gap-5"><form id="mcForm" onsubmit="event.preventDefault();runMonteCarlo()" class="glass-panel p-5 space-y-4"><h3 class="font-bold">Parámetros de simulación</h3>
+          <label class="block text-sm">Simulaciones <input id="mcRuns" type="number" min="100" max="10000" value="1000" required class="block w-full bg-panel p-2 rounded mt-1"></label>
+          <label class="block text-sm">Unidad de remuestreo <select id="mcUnit" onchange="updateMCLabel();invalidateMC()" class="block w-full bg-panel p-2 rounded mt-1"><option value="trade">Operaciones cerradas</option><option value="day">Días con movimientos (conjunto)</option></select></label>
+          <label class="block text-sm"><span id="mcStepsLabel">Operaciones por simulación</span> <input id="mcSteps" type="number" min="1" max="1000" value="100" required class="block w-full bg-panel p-2 rounded mt-1"></label>
+          <label class="block text-sm">Estrategia <select id="mcStrategy" onchange="refreshMCSymbols();invalidateMC()" class="block w-full bg-panel p-2 rounded mt-1"></select></label>
+          <label class="block text-sm">Instrumento <select id="mcSymbol" class="block w-full bg-panel p-2 rounded mt-1"></select></label>
+          <label class="block text-sm">Capital inicial (USD) <input id="mcCapital" type="number" min="0.01" step="any" required class="block w-full bg-panel p-2 rounded mt-1"></label>
+          <label class="block text-sm">Umbral de pérdida sobre capital inicial (%) <input id="mcThreshold" type="number" min="0.01" max="100" step="any" value="10" required class="block w-full bg-panel p-2 rounded mt-1"></label>
+          <button class="bg-accent rounded p-3 w-full font-bold">Ejecutar simulación</button><p id="mcStatus" role="status" class="text-xs text-gray-400"></p></form>
+          <div class="glass-panel p-5"><h3 class="font-bold mb-4">Resumen de resultados</h3><div id="mcResults" class="text-sm text-gray-300">Ejecuta una simulación para ver los resultados.</div></div></div>
+          <div id="mcCharts" class="hidden space-y-5"><div class="glass-panel p-5"><h3 class="font-bold mb-3">Trayectorias por percentiles</h3><div style="height:340px"><canvas id="mcPath"></canvas></div></div><div class="glass-panel p-5"><h3 class="font-bold mb-3">Distribución de balances finales</h3><div style="height:280px"><canvas id="mcHistogram"></canvas></div></div></div>
+          <p class="text-xs text-gray-400">Importes netos históricos fijos en USD, sin reinversión ni ajuste por lotaje. Los días conjuntos mantienen la dependencia dentro de cada día, no entre días. Las simulaciones no incluyen equidad flotante, margen ni cambios futuros de mercado.</p>
+        </div>
         <div id="monthlyCalendarBackdrop" class="calendar-backdrop" role="dialog" aria-modal="true" aria-labelledby="calendarTitle" onclick="if(event.target===this) closeMonthlyCalendar()">
             <section class="calendar-modal p-5 sm:p-6">
                 <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
@@ -202,7 +225,7 @@
             const dt = new Date(Date.UTC(+m[1], +m[2]-1, +m[3], +(m[4]||0) + (data?.timeOffset || 0), +(m[5]||0), +(m[6]||0)));
             return dt.toISOString().slice(0,19).replace('T',' ').replace(/-/g,'.');
         }
-        const VIEWS = { dashboard: 'dashboard', trades: 'view-trades', analisis: 'view-analisis' };
+        const VIEWS = { dashboard: 'dashboard', trades: 'view-trades', analisis: 'view-analisis', correlation: 'view-correlation', projection: 'view-projection' };
         const colors = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6'];
         const formatCurrency = (val) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(val);
 
@@ -371,6 +394,8 @@ async function readReportFile(file) {
                 a.classList.toggle('bg-panel', on); a.classList.toggle('text-accent', on);
                 a.classList.toggle('text-gray-400', !on); a.classList.toggle('hover:text-white', !on);
             });
+            if (has && v === 'correlation') renderCorrelation();
+            if (has && v === 'projection') refreshMCControls();
             if (has && v === 'dashboard') { updateEquityChart(); updateWeekdayChart(); } // el lienzo debe estar visible para medirse
         }
 
@@ -624,7 +649,7 @@ async function readReportFile(file) {
             });
         }
         function refreshViews(){
-            tradePage=0;renderManager();showView(currentView);updateDashboard();
+            invalidateMC();tradePage=0;renderManager();showView(currentView);updateDashboard();
             if(document.getElementById('monthlyCalendarBackdrop').classList.contains('open')){if(cur()){renderMonthlyCalendar();if(selectedDay!==null)renderDayDetail();}else closeMonthlyCalendar();}
         }
         function renderManager(){
@@ -637,6 +662,63 @@ async function readReportFile(file) {
         function selectAll(v){loadedData.forEach(d=>d.selected=v);refreshViews();}
         async function editStrategy(i,key,value){const d=loadedData[i];if(!d)return; if(key==='name')value=String(value).trim().slice(0,150)||d.fileName; await cloudEdit(d,key,value);}
         async function removeStrategy(i){const d=loadedData[i];if(d&&confirm('¿Eliminar de la nube '+nameOf(d)+'?'))await cloudRemove(d);}
+        const statEl = id => document.getElementById(id);
+        function dailySeries(ds, grouping) {
+            const groups = new Map();
+            for (const d of ds) for (const t of d.deals) {
+                if (!dated(t.time)||t.type==='balance'||!t.symbol) continue;
+                const key=grouping==='strategy'?d.id:t.symbol;
+                if(!groups.has(key)) groups.set(key,{label:grouping==='strategy'?nameOf(d):t.symbol,days:new Map(),first:t.time.slice(0,10),last:t.time.slice(0,10)});
+                const g=groups.get(key),day=t.time.slice(0,10);
+                g.days.set(day,(g.days.get(day)||0)+Number(t.profit||0));
+                if(day<g.first)g.first=day;if(day>g.last)g.last=day;
+            }
+            return [...groups.values()];
+        }
+        function pearsonPair(a,b,both=false) {
+            const start=a.first>b.first?a.first:b.first,end=a.last<b.last?a.last:b.last;
+            const days=[...new Set([...a.days.keys(),...b.days.keys()])].filter(d=>d>=start&&d<=end&&(!both||(a.days.has(d)&&b.days.has(d))));
+            let n=0,mx=0,my=0,xx=0,yy=0,xy=0;
+            for(const day of days){const x=a.days.get(day)||0,y=b.days.get(day)||0;n++;const dx=x-mx,dy=y-my;mx+=dx/n;my+=dy/n;xx+=dx*(x-mx);yy+=dy*(y-my);xy+=dx*(y-my);}
+            return {n,r:n>=3&&xx>0&&yy>0?Math.max(-1,Math.min(1,xy/Math.sqrt(xx*yy))):null};
+        }
+        function renderCorrelation(){
+            const groups=dailySeries(selected(),statEl('corrGroup').value),both=statEl('corrDays').value==='both',pairs=[];
+            const cellClass='px-4 py-3 border border-slate-800 whitespace-nowrap';
+            let html='<table class="w-full text-center text-sm border-collapse"><thead><tr><th></th>'+groups.map(g=>`<th class="${cellClass} bg-panel">${escapeHtml(g.label)}</th>`).join('')+'</tr></thead><tbody>';
+            groups.forEach((a,i)=>{html+=`<tr><th class="${cellClass} bg-panel text-right">${escapeHtml(a.label)}</th>`;groups.forEach((b,j)=>{const {r,n}=pearsonPair(a,b,both);if(i<j&&r!==null)pairs.push({a:a.label,b:b.label,r,n});const color=r===null?'#263244':Math.abs(r)<0.005?'#151e2e':`rgba(${r>0?'16,185,129':'239,68,68'},${0.12+0.72*Math.abs(r)})`;html+=`<td class="${cellClass}" style="background:${color}" title="${escapeHtml(a.label+' / '+b.label)} · ${n} días${n<30?' · muestra pequeña':''}"><strong>${r===null?'N/D':(Math.abs(r)<0.005?0:r).toFixed(2)}</strong><div class="text-xs opacity-70">n=${n}${n<30?' *':''}</div></td>`;});html+='</tr>';});
+            statEl('corrMatrix').innerHTML=groups.length?html+'</tbody></table>':'No hay movimientos de instrumentos disponibles.';
+            const report=(title,filter)=>`<div><h4 class="font-semibold text-gray-200 mb-1">${title}</h4>${pairs.filter(filter).sort((a,b)=>Math.abs(b.r)-Math.abs(a.r)).slice(0,15).map(p=>`<div>${escapeHtml(p.a)} ↔ ${escapeHtml(p.b)}: <b>${p.r.toFixed(2)}</b> · n=${p.n}</div>`).join('')||'<div class="text-gray-500">Sin pares en este grupo.</div>'}</div>`;
+            statEl('corrReport').innerHTML=`<p>${groups.length} grupos · ${pairs.length} pares calculables. Se utiliza el período común inferido entre el primer y último movimiento de cada grupo; no se presupone actividad fuera de él. Las fechas son las originales del servidor. * Menos de 30 días: estimación poco estable.</p>`+report('Correlaciones positivas altas (≥ 0.50)',p=>p.r>=.5)+report('Correlaciones negativas altas (≤ −0.50)',p=>p.r<=-.5)+report('Correlaciones cercanas a cero (|r| < 0.20)',p=>Math.abs(p.r)<.2)+'<p class="text-xs text-gray-400">Una correlación baja no implica independencia ni garantiza diversificación futura. La correlación de resultados no mide la exposición simultánea ni el riesgo flotante.</p>';
+        }
+        let mcPathChart=null,mcHistChart=null,mcCapitalAuto=null;
+        function invalidateMC(){statEl('mcCharts').classList.add('hidden');statEl('mcResults').textContent='Ejecuta una simulación para ver los resultados.';statEl('mcStatus').textContent='';if(mcPathChart){mcPathChart.destroy();mcPathChart=null;}if(mcHistChart){mcHistChart.destroy();mcHistChart=null;}}
+        function mcScope(){const key=statEl('mcStrategy').value;return selected().filter(d=>!key||d.id===key);}
+        function setMCOptions(id,options,all){const el=statEl(id),old=el.value;el.replaceChildren(new Option(all,''),...options.map(([v,l])=>new Option(l,v)));if(options.some(([v])=>v===old))el.value=old;}
+        function refreshMCSymbols(){const symbols=[...new Set(mcScope().flatMap(d=>d.deals.map(t=>t.symbol).filter(Boolean)))].sort();setMCOptions('mcSymbol',symbols.map(s=>[s,s]),'Todos los instrumentos');const base=capitalBase(mcScope());const el=statEl('mcCapital');if(!el.value||Number(el.value)===mcCapitalAuto){el.value=base>0?base:100000;mcCapitalAuto=Number(el.value);}}
+        function refreshMCControls(){setMCOptions('mcStrategy',selected().map(d=>[d.id,nameOf(d)]),'Todas las seleccionadas');refreshMCSymbols();}
+        function updateMCLabel(){statEl('mcStepsLabel').textContent=statEl('mcUnit').value==='day'?'Días activos por simulación':'Operaciones por simulación';}
+        function quantile(sorted,p){const i=(sorted.length-1)*p,k=Math.floor(i);return sorted[k]+(sorted[Math.min(k+1,sorted.length-1)]-sorted[k])*(i-k);}
+        function simulateMC(sample,runs,steps,capital,threshold,random=Math.random){
+            const paths=Array.from({length:steps+1},()=>new Float64Array(runs));let ddSum=0,breaches=0,ruins=0,below=0,total=0;const floor=capital*(1-threshold/100);
+            for(let i=0;i<runs;i++){let bal=capital,peak=capital,dd=0,hit=false,ruin=false;paths[0][i]=capital;for(let j=1;j<=steps;j++){bal+=sample[Math.floor(random()*sample.length)];paths[j][i]=bal;peak=Math.max(peak,bal);dd=Math.max(dd,peak-bal);if(bal<=floor)hit=true;if(bal<=0)ruin=true;}ddSum+=dd;breaches+=Number(hit);ruins+=Number(ruin);below+=Number(bal<capital);total+=bal;}
+            const qs=paths.map(a=>{a.sort();return [.05,.25,.5,.75,.95].map(p=>quantile(a,p));});return {qs,final:paths[steps],avgDD:ddSum/runs,breach:breaches/runs,ruin:ruins/runs,loss:below/runs,mean:total/runs};
+        }
+        function runMonteCarlo(){
+            invalidateMC();const runs=Number(statEl('mcRuns').value),steps=Number(statEl('mcSteps').value),capital=Number(statEl('mcCapital').value),threshold=Number(statEl('mcThreshold').value),sym=statEl('mcSymbol').value,dayMode=statEl('mcUnit').value==='day',ds=mcScope();
+            if(!Number.isInteger(runs)||!Number.isInteger(steps)||runs<100||runs>10000||steps<1||steps>1000||runs*steps>2000000||!Number.isFinite(capital)||capital<=0||threshold<=0||threshold>100){statEl('mcStatus').textContent='Parámetros inválidos o más de 2 millones de pasos. Reduce las simulaciones o el horizonte.';return;}
+            let sample=[];if(dayMode){const days=new Map();for(const t of events(ds)){if(!t.symbol||(sym&&t.symbol!==sym))continue;const day=t.time.slice(0,10);days.set(day,(days.get(day)||0)+t.profit);}sample=[...days.values()];}else sample=ds.flatMap(d=>d.trades.filter(t=>dated(t.closeTime)&&(!sym||t.symbol===sym)).map(t=>Number(t.net)));
+            sample=sample.filter(Number.isFinite);if(sample.length<2){statEl('mcStatus').textContent='Se necesitan al menos dos observaciones históricas válidas.';return;}
+            const r=simulateMC(sample,runs,steps,capital,threshold),q=r.qs[steps],money=formatCurrency,pct=v=>(v*100).toFixed(2)+'%';
+            const rows=[...q.map((v,i)=>['Percentil '+[5,25,50,75,95][i],money(v)]),['Balance final medio',money(r.mean)],['Probabilidad de terminar con pérdida',pct(r.loss)],['Probabilidad de tocar el umbral (−'+threshold+'%)',pct(r.breach)],['Probabilidad de balance ≤ 0',pct(r.ruin)],['Drawdown máximo medio de balance',money(r.avgDD)],['Muestra histórica',sample.length+' '+(dayMode?'días activos':'operaciones')],['Simulaciones × horizonte',runs.toLocaleString()+' × '+steps]];
+            statEl('mcResults').innerHTML=rows.map(([k,v])=>`<div class="flex justify-between gap-3 border-b border-panel py-2"><span>${escapeHtml(k)}</span><strong>${escapeHtml(v)}</strong></div>`).join('');statEl('mcStatus').textContent=sample.length<30?'Advertencia: muestra histórica pequeña; resultados poco robustos.':'Simulación completada. Los percentiles no son límites garantizados.';
+            statEl('mcCharts').classList.remove('hidden');const options={responsive:true,maintainAspectRatio:false,animation:false,plugins:{legend:{labels:{color:'#94a3b8'}}},scales:{x:{ticks:{color:'#94a3b8',maxTicksLimit:12},grid:{color:'#1e293b'}},y:{ticks:{color:'#94a3b8'},grid:{color:'#1e293b'}}}};
+            mcPathChart=new Chart(statEl('mcPath'),{type:'line',data:{labels:Array.from({length:steps+1},(_,i)=>i),datasets:[{label:'P5',data:r.qs.map(a=>a[0]),borderColor:'#ef4444',pointRadius:0},{label:'P95',data:r.qs.map(a=>a[4]),borderColor:'#10b981',backgroundColor:'rgba(59,130,246,.12)',fill:'-1',pointRadius:0},{label:'Mediana',data:r.qs.map(a=>a[2]),borderColor:'#3b82f6',pointRadius:0},{label:'Capital inicial',data:r.qs.map(()=>capital),borderColor:'#94a3b8',borderDash:[5,5],pointRadius:0}]},options});
+            const min=r.final[0],max=r.final[r.final.length-1],bins=min===max?1:30,width=bins===1?1:(max-min)/bins,counts=Array(bins).fill(0);for(const x of r.final)counts[Math.min(bins-1,Math.floor((x-min)/width))]++;mcHistChart=new Chart(statEl('mcHistogram'),{type:'bar',data:{labels:counts.map((_,i)=>money(min+i*width)),datasets:[{label:'Simulaciones',data:counts,backgroundColor:'#3b82f6'}]},options});
+        }
+        statEl('mcForm').addEventListener('input',invalidateMC);
+        statEl('mcForm').addEventListener('change',invalidateMC);
+
         window.appBridge={get:()=>loadedData,set:rows=>{loadedData=rows;refreshViews();},parse:parseMT5Report,read:readReportFile,colors,refresh:refreshViews};
     </script>
     <script type="module">
