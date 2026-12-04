@@ -29,7 +29,17 @@
         .month-cell { cursor: pointer; transition: filter .15s, outline .15s; }
         .month-cell:hover { filter: brightness(1.22); outline: 1px solid #93c5fd; outline-offset: -2px; }
         @media (max-width: 640px) { .calendar-day { min-height: 78px; padding: .35rem; } .calendar-day .day-pnl { font-size: .7rem; } }
-     .rr-row{display:grid;grid-template-columns:38px repeat(3,minmax(0,1fr)) 45px;gap:8px;align-items:center;font-size:14px}.rr-option{position:relative;cursor:pointer;display:block;min-width:0}.rr-option input{position:absolute;opacity:0;width:1px;height:1px}.rr-option span{display:block;text-align:center;padding:9px 2px;border:1px solid #334155;border-radius:8px;background:#1e293b;color:#94a3b8;font-size:12px}.rr-option input:focus-visible+span{outline:2px solid #93c5fd}.rr-option.win input:checked+span{color:#10b981;border-color:#10b981;background:#103b39}.rr-option.equal input:checked+span{color:#e2e8f0;border-color:#94a3b8;background:#293548}.rr-option.loss input:checked+span{color:#ef4444;border-color:#ef4444;background:#39232f}.rr-value{text-align:right;font-variant-numeric:tabular-nums}</style>
+     .rr-row{display:grid;grid-template-columns:38px repeat(3,minmax(0,1fr)) 45px;gap:8px;align-items:center;font-size:14px}.rr-option{position:relative;cursor:pointer;display:block;min-width:0}.rr-option input{position:absolute;opacity:0;width:1px;height:1px}.rr-option span{display:block;text-align:center;padding:9px 2px;border:1px solid #334155;border-radius:8px;background:#1e293b;color:#94a3b8;font-size:12px}.rr-option input:focus-visible+span{outline:2px solid #93c5fd}.rr-option.win input:checked+span{color:#10b981;border-color:#10b981;background:#103b39}.rr-option.equal input:checked+span{color:#e2e8f0;border-color:#94a3b8;background:#293548}.rr-option.loss input:checked+span{color:#ef4444;border-color:#ef4444;background:#39232f}.rr-value{text-align:right;font-variant-numeric:tabular-nums}
+        /* Controles redondeados del registro manual. */
+        #manualForm input:not([type="radio"]):not([type="checkbox"]):not([type="hidden"]):not([type="file"]),
+        #manualForm select { border:1px solid #475569; border-radius:999px; padding:.65rem 1rem; background:#151e2e; }
+        #manualForm input:focus-visible, #manualForm select:focus-visible { outline:2px solid #60a5fa; outline-offset:1px; }
+        #manualForm #manDrop { border-radius:12px; }
+        #manualForm details { border-radius:12px; }
+        #manualForm details button, #manSave { border-radius:12px; }
+        #manualForm .rr-option span { border-radius:12px; }
+        #manualBackdrop section > div > button { border-radius:10px; }
+</style>
 </head>
 <body class="flex h-screen overflow-hidden">
     <aside class="w-64 bg-dark border-r border-panel flex flex-col">
@@ -778,6 +788,34 @@ async function readReportFile(file) {
         function openManual(i){manualEditing=null;clearManualImage();const ds=loadedData.filter(d=>d.manual);M('manStrategy').replaceChildren(new Option('＋ Nuevo sistema',''),...ds.map(d=>new Option(nameOf(d),d.id)));if(loadedData[i]?.manual)M('manStrategy').value=loadedData[i].id;else if(ds.length)M('manStrategy').value=ds[ds.length-1].id;if(!mv('manDate'))setManualDate(isoDay(new Date()));resetRatios();if(!mv('manFrom'))M('manFrom').value='2020-01-01';if(!mv('manTo'))M('manTo').value=isoDay(new Date());M('manStatus').textContent='';M('manualBackdrop').classList.add('open');manualStrategyChanged();}
         function closeManual(){if(manualBusy)return;M('manualBackdrop').classList.remove('open');clearManualImage();}
         function manualPreview(){const results=manualResults();for(const r of ratioChoices){const el=M('rrValue'+r);if(!el)continue;const v=results[r];el.textContent=v===undefined?'—':(v>0?'+':'')+v+'%';el.className='rr-value '+(v>0?'text-success':v<0?'text-danger':'text-gray-400');}M('manPreview').textContent=`${Object.keys(results).length}/${ratioChoices.length}`;}
+        // Ganancia hacia objetivos inferiores; pérdida hacia objetivos superiores.
+        function applyRatioSelection(r, value, results) {
+            const next = {...results};
+            if (value === r) {
+                for (const k of ratioChoices) if (k <= r) next[k] = k;
+            } else if (value === -1) {
+                for (const k of ratioChoices) if (k >= r) next[k] = -1;
+            } else {
+                next[r] = value;
+                for (const k of ratioChoices) {
+                    if (k > r && next[k] === k) delete next[k];
+                    if (k < r && next[k] === -1) delete next[k];
+                }
+            }
+            return next;
+        }
+        M('manRatios').addEventListener('change', e => {
+            const input = e.target;
+            if (!input.matches('input[type="radio"]') || !input.checked) return;
+            const r = Number(input.name.slice(2));
+            if (!ratioChoices.includes(r)) return;
+            const next = applyRatioSelection(r, Number(input.value), manualResults());
+            for (const radio of M('manRatios').querySelectorAll('input[type="radio"]')) {
+                const k = Number(radio.name.slice(2));
+                radio.checked = Object.hasOwn(next,k) && Number(radio.value) === next[k];
+            }
+            manualPreview();
+        });
         M('manualForm').addEventListener('input',manualPreview);
         function drawManualDay(){const a=mv('manFrom'),b=mv('manTo'),start=Date.parse(a+'T00:00:00Z'),end=Date.parse(b+'T00:00:00Z');const status=M('manDrawStatus');if(!Number.isFinite(start)||!Number.isFinite(end)||start>end||end-start>86400000*36600||b>isoDay(new Date())){status.textContent='Selecciona un intervalo histórico válido (máximo 100 años).';return;}const d=loadedData.find(x=>x.id===mv('manStrategy')),sym=mv('manSymbol').trim().toUpperCase(),used=new Set([...(d?.trades||[]).filter(t=>t.symbol===sym).map(t=>t.openTime.slice(0,10).replace(/\./g,'-')),...(d?.reviewed||[]).filter(t=>t.symbol===sym).map(t=>t.date)]);const pool=[];for(let t=start;t<=end;t+=86400000){const dt=new Date(t),day=dt.getUTCDay(),v=isoDay(dt);if((!M('manWeekdays').checked||day!==0&&day!==6)&&!used.has(v))pool.push(v);}if(!pool.length){status.textContent='No quedan fechas elegibles.';return;}setManualDate(pool[Math.floor(Math.random()*pool.length)]);status.textContent=`Fecha sorteada: ${mv('manDate')} · ${pool.length} fechas elegibles. No se verifican feriados.`;}
         function clearManualImage(){manualImage=null;if(manualUrl)URL.revokeObjectURL(manualUrl);manualUrl=null;M('manImage').value='';M('manImagePreview').classList.add('hidden');M('manImagePreview').removeAttribute('src');}
