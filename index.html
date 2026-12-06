@@ -39,10 +39,12 @@
         #manualForm details button, #manSave, #manAdd { border-radius:12px; }
         #manualForm .rr-option span { border-radius:12px; }
         #manualBackdrop section > div > button { border-radius:10px; }
-    .equity-frame{position:relative;height:clamp(320px,43vh,560px);width:100%;min-width:0}
+    .equity-frame{position:relative;height:clamp(480px,68vh,900px);width:100%;min-width:0}
     #ratioComparison table{font-size:12px;min-width:610px} #ratioComparison th,#ratioComparison td{padding:7px 5px;white-space:nowrap}
         .system-color{appearance:none;-webkit-appearance:none;width:24px;height:24px;padding:3px;border:0;background:transparent;cursor:pointer;flex-shrink:0}.system-color::-webkit-color-swatch-wrapper{padding:0}.system-color::-webkit-color-swatch{border:1px solid #64748b;border-radius:50%}.system-color::-moz-color-swatch{border:1px solid #64748b;border-radius:50%}.system-color:focus-visible{outline:2px solid #93c5fd;border-radius:50%}
-    </style>
+    
+#strategyRows input[type=checkbox]{width:24px;height:24px;cursor:pointer;flex-shrink:0;accent-color:#3b82f6} .drag-handle{cursor:grab;color:#94a3b8;font-size:20px;touch-action:none} .drag-over{outline:2px solid #60a5fa} .month-cell{white-space:nowrap} #monthlyTable td,#compareMonthly td{padding:8px 5px;white-space:nowrap} .compare-wrap{overflow:auto} .compare-wrap table{min-width:850px} .compare-grid{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)} .compare-grid.dual{grid-template-columns:repeat(2,minmax(0,1fr))} @media(max-width:1100px){.compare-grid.dual{grid-template-columns:minmax(0,1fr)}}
+</style>
 </head>
 <body class="flex h-screen overflow-hidden">
     <aside class="w-64 bg-dark border-r border-panel flex flex-col">
@@ -55,6 +57,7 @@
             <a href="#" data-view="trades" onclick="showView('trades');return false;" class="nav-link flex items-center gap-3 px-3 py-2 rounded-lg"><i data-lucide="list" class="w-5 h-5"></i> Inversiones</a>
             <a href="#" data-view="analisis" onclick="showView('analisis');return false;" class="nav-link flex items-center gap-3 px-3 py-2 rounded-lg"><i data-lucide="bar-chart-2" class="w-5 h-5"></i> Análisis</a>
             <a href="#" data-view="correlation" onclick="showView('correlation');return false;" class="nav-link flex items-center gap-3 px-3 py-2 rounded-lg"><i data-lucide="grid-3x3" class="w-5 h-5"></i> Correlación</a>
+            <a href="#" data-view="exams" onclick="showView('exams');return false;" class="nav-link flex items-center gap-3 px-3 py-2 rounded-lg"><i data-lucide="clipboard-check" class="w-5 h-5"></i> Exámenes</a>
             <a href="#" data-view="projection" onclick="showView('projection');return false;" class="nav-link flex items-center gap-3 px-3 py-2 rounded-lg"><i data-lucide="chart-line" class="w-5 h-5"></i> Proyección</a>
         </nav>
     </aside>
@@ -77,7 +80,7 @@
             </div>
         </div>
         <p id="cloudStatus" class="text-sm text-gray-400 mb-4" role="status">Conectando con Firebase…</p>
-        <section id="strategyManager" class="hidden glass-panel p-4 mb-6"><div class="flex flex-wrap items-center gap-3 mb-3"><h2 class="font-bold mr-auto">Sistemas</h2><label class="text-sm"><select aria-label="UTC del calendario" title="UTC del calendario" id="calendarUTC" class="bg-panel px-3 py-2 rounded-full" onchange="changeCalendarUTC()"></select></label><button onclick="selectAll(true)" class="bg-panel px-3 py-1 rounded">Todas</button><button onclick="selectAll(false)" class="bg-panel px-3 py-1 rounded">Ninguna</button><label class="text-sm">Capital <select id="capitalMode" onchange="refreshViews()" class="bg-panel p-2 rounded"><option value="shared">Compartido</option><option value="separate">Independiente</option></select></label><label class="text-sm">Base compartida (USD) <input id="sharedCapital" type="number" min="0.01" step="any" placeholder="Automática" onchange="refreshViews()" class="bg-panel p-2 rounded w-32"></label></div><p id="capitalNote" class="text-xs text-gray-400 mb-3"></p><div id="strategyRows" class="space-y-2"></div></section>
+        <section id="strategyManager" class="hidden glass-panel p-4 mb-6"><div class="flex flex-wrap items-center gap-3 mb-3"><h2 class="font-bold mr-auto">Sistemas</h2><select id="systemFilter" onchange="refreshViews()" class="bg-panel p-2 rounded-full"><option value="all">Todos</option><option value="algo">Algorítmicos</option><option value="manual">Discrecionales</option></select><label class="text-sm"><select aria-label="UTC del calendario" title="UTC del calendario" id="calendarUTC" class="bg-panel px-3 py-2 rounded-full" onchange="changeCalendarUTC()"></select></label><button onclick="selectAll(true)" class="bg-panel px-3 py-1 rounded">Todas</button><button onclick="selectAll(false)" class="bg-panel px-3 py-1 rounded">Ninguna</button><label class="text-sm">Capital <select id="capitalMode" onchange="refreshViews()" class="bg-panel p-2 rounded"><option value="shared">Compartido</option><option value="separate">Independiente</option></select></label><label class="text-sm">Base compartida (USD) <input id="sharedCapital" type="number" min="0.01" step="any" placeholder="Automática" onchange="refreshViews()" class="bg-panel p-2 rounded w-32"></label></div><p id="capitalNote" class="text-xs text-gray-400 mb-3"></p><div id="strategyRows" class="space-y-2"></div></section>
         <div id="emptyState" class="glass-panel p-12 text-center flex flex-col items-center justify-center border-dashed border-2 border-panel mb-8">
             <i data-lucide="file-box" class="w-16 h-16 text-gray-500 mb-4"></i>
             <h2 class="text-xl font-semibold mb-2">No hay datos cargados</h2>
@@ -140,11 +143,12 @@
                     <div class="flex flex-wrap gap-2 mb-3"><select id="analysisCurveMode" onchange="syncCurveControls(this)" class="bg-panel p-2 rounded text-sm"><option value="both">Ambas</option><option value="individual">Individuales</option><option value="combined">Combinada</option></select><select id="analysisCurveUnit" onchange="syncCurveControls(this)" class="bg-panel p-2 rounded text-sm"><option value="usd">USD</option><option value="pct">%</option></select></div><div class="equity-frame"><canvas id="analysisEquityChart"></canvas></div>
                 </div>
             <div class="glass-panel p-6 overflow-x-auto">
-                <h3 class="text-lg font-semibold mb-4">Resultado mensual <span class="text-xs text-gray-500 font-normal">(% sobre el depósito inicial)</span></h3>
-                <table id="monthlyTable" class="w-full text-center text-sm border-separate" style="border-spacing:2px"></table>
+                <div class="flex flex-wrap items-center gap-3 mb-4"><h3 class="font-semibold mr-auto">Resultado mensual</h3><label>Desde <input id="calFrom" type="number" placeholder="2015" class="bg-panel p-2 rounded w-24" onchange="updateMonthly()"></label><label>Hasta <input id="calTo" type="number" placeholder="2026" class="bg-panel p-2 rounded w-24" onchange="updateMonthly()"></label><button class="bg-panel px-3 py-2 rounded" onclick="toggleCompare()">Comparar calendarios</button></div><div id="compareGrid" class="compare-grid"><div class="compare-wrap">
+                <table id="monthlyTable" class="w-full text-center text-sm border-separate" style="border-spacing:2px"></table></div><div id="comparePanel" class="hidden compare-wrap"><div class="flex flex-wrap gap-2 mb-3"><label>Desde <input id="compFrom" type="number" class="bg-panel p-2 rounded w-24" onchange="renderCompare()"></label><label>Hasta <input id="compTo" type="number" class="bg-panel p-2 rounded w-24" onchange="renderCompare()"></label><label>Capital <input id="compCapital" type="number" min="1" value="10000" class="bg-panel p-2 rounded w-32" onchange="renderCompare()"></label></div><div id="compareSystems" class="flex flex-wrap gap-2 mb-3"></div><table id="compareMonthly" class="w-full text-center text-sm border-separate" style="border-spacing:2px"></table></div></div>
             </div>
         </div>
 
+        <div id="view-exams" class="hidden space-y-5"><h2 class="text-xl font-bold">Exámenes</h2><div class="glass-panel p-5 space-y-3"><div id="examSystems" class="flex flex-wrap gap-3"></div><div class="grid grid-cols-2 lg:grid-cols-4 gap-3"><label>Capital inicial<input id="examCapital" type="number" min="1" value="100000" class="block bg-panel p-2 rounded w-full"></label><label>Objetivo %<input id="examTarget" type="number" min="0.01" value="10" class="block bg-panel p-2 rounded w-full"></label><label>Pérdida diaria %<input id="examDaily" type="number" min="0.01" value="5" class="block bg-panel p-2 rounded w-full"></label><label>Pérdida máxima %<input id="examMax" type="number" min="0.01" value="10" class="block bg-panel p-2 rounded w-full"></label><label>Riesgo diario supuesto %<input id="examRisk" type="number" min="0" value="3" class="block bg-panel p-2 rounded w-full"></label><label>Horizonte (días observados)<input id="examHorizon" type="number" min="1" value="30" class="block bg-panel p-2 rounded w-full"></label></div><button class="bg-accent rounded px-4 py-2" onclick="runExam()">Evaluar</button><div id="examResult" class="space-y-3"></div></div></div>
         <div id="view-correlation" class="hidden space-y-6">
           <div><h2 class="text-xl font-bold">Correlación</h2><p class="text-sm text-gray-400">Correlación de Pearson sobre resultados netos diarios realizados.</p></div>
           <div class="glass-panel p-5 flex flex-wrap gap-4"><label class="text-sm">Agrupar por <select id="corrGroup" onchange="renderCorrelation()" class="bg-panel p-2 rounded"><option value="symbol">Instrumento</option><option value="strategy">Sistema</option></select></label><label class="text-sm">Días analizados <select id="corrDays" onchange="renderCorrelation()" class="bg-panel p-2 rounded"><option value="union">Al menos uno operó (cero si el otro no operó)</option><option value="both">Ambos operaron</option></select></label></div>
@@ -211,7 +215,7 @@
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">
                     <div class="bg-slate-900/70 rounded-lg p-3"><div class="text-xs text-gray-400">Resultado del mes</div><div id="calendarMonthTotal" class="text-lg font-bold mt-1"></div></div>
                     <div class="bg-slate-900/70 rounded-lg p-3"><div class="text-xs text-gray-400">Días operados</div><div id="calendarTradingDays" class="text-lg font-bold mt-1 text-white"></div></div>
-                    <div class="bg-slate-900/70 rounded-lg p-3"><div class="text-xs text-gray-400">Movimientos registrados</div><div id="calendarOperations" class="text-lg font-bold mt-1 text-white"></div></div>
+                    <div class="bg-slate-900/70 rounded-lg p-3"><div class="text-xs text-gray-400">Inversiones cerradas</div><div id="calendarOperations" class="text-lg font-bold mt-1 text-white"></div></div>
                 </div>
                 <div class="grid grid-cols-7 gap-1 sm:gap-2 mb-2 text-center text-xs text-gray-400 uppercase">
                     <div>Lun</div><div>Mar</div><div>Mié</div><div>Jue</div><div>Vie</div><div>Sáb</div><div>Dom</div>
@@ -220,7 +224,7 @@
                 <div class="flex flex-wrap gap-4 mt-4 text-xs text-gray-400">
                     <span><span class="inline-block w-2.5 h-2.5 rounded-sm bg-emerald-500 mr-1"></span>Ganancia</span>
                     <span><span class="inline-block w-2.5 h-2.5 rounded-sm bg-red-500 mr-1"></span>Pérdida</span>
-                    <span>Haz clic en un día con movimientos para ver su detalle.</span>
+                    <span></span>
                 </div>
             </section>
         </div>
@@ -230,9 +234,9 @@
                 <div id="dayDetailSummary" class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5"></div>
                 <h3 class="font-semibold mb-2">Operaciones cerradas en el día</h3>
                 <div class="overflow-x-auto"><table class="w-full text-sm text-left whitespace-nowrap"><thead class="bg-panel text-gray-400 text-xs"><tr><th class="p-2">Sistema</th><th class="p-2">Instrumento</th><th class="p-2">Dirección</th><th class="p-2">Volumen</th><th class="p-2">Apertura</th><th class="p-2">Cierre</th><th class="p-2">Precio entrada</th><th class="p-2">Precio salida</th><th class="p-2">Ganancia neta</th></tr></thead><tbody id="dayTradeBody"></tbody></table></div>
-                <p class="text-xs text-gray-400 mt-3">El neto de cada operación incluye la comisión y el swap de entrada y salida. El resultado diario contabiliza los movimientos en la fecha en que fueron registrados; puede diferir del neto de las operaciones cerradas.</p>
-                <h3 class="font-semibold mt-6 mb-2">Movimientos contabilizados en el día</h3>
-                <div class="overflow-x-auto"><table class="w-full text-sm text-left whitespace-nowrap"><thead class="bg-panel text-gray-400 text-xs"><tr><th class="p-2">Sistema</th><th class="p-2">Hora</th><th class="p-2">Instrumento</th><th class="p-2">Tipo / dirección</th><th class="p-2">Precio</th><th class="p-2">Comisión</th><th class="p-2">Swap</th><th class="p-2">Neto</th></tr></thead><tbody id="dayDealBody"></tbody></table></div>
+                <p class="text-xs text-gray-400 mt-3">Resultado neto asignado a la fecha de cierre. Los movimientos de caja pueden corresponder a otras fechas.</p>
+                <details class="mt-6" id="dailyMoves"><summary class="cursor-pointer font-semibold mb-2">Movimientos contabilizados en el día</summary>
+                <div class="overflow-x-auto"><table class="w-full text-sm text-left whitespace-nowrap"><thead class="bg-panel text-gray-400 text-xs"><tr><th class="p-2">Sistema</th><th class="p-2">Hora</th><th class="p-2">Instrumento</th><th class="p-2">Tipo / dirección</th><th class="p-2">Precio</th><th class="p-2">Comisión</th><th class="p-2">Swap</th><th class="p-2">Neto</th></tr></thead><tbody id="dayDealBody"></tbody></table></div></details>
             </section>
         </div>
     </main>
@@ -245,7 +249,7 @@
         let loadedData = [];
         let activeIdx = 0, currentView = 'dashboard', tradePage = 0;
         let calendarYear = null, calendarMonth = null;
-        const selected = () => loadedData.filter(d=>d.selected !== false).map(d=>d.manual?ratioView(d,activeRatio(d)):d);
+        const selected = () => loadedData.filter(d=>d.selected !== false && systemVisible(d)).map(d=>d.manual?ratioView(d,activeRatio(d)):d);
         const sumField = (a,k)=>a.reduce((n,x)=>n+(Number(x[k])||0),0);
         const dated = x => /^\d{4}\.\d{2}\.\d{2}/.test(x||'');
         const chronological = (a,b)=>String(a.time||a.closeTime||'').localeCompare(String(b.time||b.closeTime||'')) || String(a.statTime||a.manualHour||'').localeCompare(String(b.statTime||b.manualHour||''));
@@ -274,7 +278,7 @@
             const dt = new Date(Date.UTC(+m[1], +m[2]-1, +m[3], +(m[4]||0) + (data?.timeOffset || 0), +(m[5]||0), +(m[6]||0)));
             return dt.toISOString().slice(0,19).replace('T',' ').replace(/-/g,'.');
         }
-        const VIEWS = { dashboard: 'dashboard', trades: 'view-trades', analisis: 'view-analisis', correlation: 'view-correlation', projection: 'view-projection' };
+        const VIEWS = { dashboard: 'dashboard', trades: 'view-trades', analisis: 'view-analisis', correlation: 'view-correlation', projection: 'view-projection', exams:'view-exams' };
         const colors = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6'];
         const systemColor = d => /^#[0-9a-f]{6}$/i.test(d.color||'') ? d.color : colors[0];
         const formatCurrency = (val) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(val);
@@ -446,6 +450,7 @@ async function readReportFile(file) {
             });
             if (has && v === 'correlation') renderCorrelation();
             if (has && v === 'projection') refreshMCControls();
+            if (has && v === 'exams') renderExamSystems();
             if (has && v === 'dashboard') { updateEquityChart(); updateWeekdayChart(); }
             if (has && v === 'analisis') updateEquityChart(); // el lienzo debe estar visible para medirse
         }
@@ -492,14 +497,14 @@ async function readReportFile(file) {
             const d = cur(), el = document.getElementById('monthlyTable'); if (!d) return;
             const meses = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
             const by = {};
-            d.deals.forEach(x => {
-                const m = String(x.time||'').match(/^(\d{4})\.(\d{2})\.(\d{2})/);
+            d.trades.forEach(x => {
+                const m = String(x.closeTime||'').match(/^(\d{4})\.(\d{2})\.(\d{2})/);
                 if (!m || x.type === 'balance') return;
                 by[m[1]] ||= Array(12).fill(null);
-                by[m[1]][+m[2] - 1] = (by[m[1]][+m[2] - 1] || 0) + x.profit;
+                by[m[1]][+m[2] - 1] = (by[m[1]][+m[2] - 1] || 0) + x.net;
             });
             for(const src of selected()) for(const r of src.reviewed||[]){const [y,m]=r.date.split("-");by[y] ||= Array(12).fill(null);if(by[y][+m-1]===null)by[y][+m-1]=0;}
-            const years = Object.keys(by).sort();
+            const years = Object.keys(by).sort().filter(y=>(!M("calFrom").value||+y>=+M("calFrom").value)&&(!M("calTo").value||+y<=+M("calTo").value));
             const sum = a => a.reduce((t, v) => t + (v || 0), 0);
             const colTot = Array.from({ length: 12 }, (_, i) => years.some(y => by[y][i] !== null) ? sum(years.map(y => by[y][i])) : null);
             const grand = sum(colTot);
@@ -508,29 +513,29 @@ async function readReportFile(file) {
             const cell = (v, big, year, month) => {
                 if (v === null) return '<td class="px-3 py-3 text-gray-600" style="background:#0f172a">–</td>';
                 const a = (0.1 + 0.3 * Math.min(1, Math.abs(v) / (big || max))).toFixed(2);
-                const bg = v >= 0 ? `rgba(16,185,129,${a})` : `rgba(239,68,68,${a})`;
+                const bg = heatColor(v,d.initial);
                 const pct = d.initial ? (v / d.initial * 100) : 0;
                 const clickable = year !== undefined && month !== undefined;
-                return `<td ${clickable ? `class="month-cell px-3 py-3 ${v >= 0 ? 'text-success' : 'text-danger'}" role="button" tabindex="0" title="Ver detalle diario de ${meses[month]} ${year}" data-calendar-year="${year}" data-calendar-month="${month}" onclick="openMonthlyCalendar(${year},${month})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openMonthlyCalendar(${year},${month})}"` : `class="px-3 py-3 ${v >= 0 ? 'text-success' : 'text-danger'}"`} style="background:${clickable?bg:v>=0?'#ffffff':'#000000'};${clickable?'':v>=0?'color:#111827':'color:#ffffff'}"><div class="font-bold">${money(v)}</div><div class="text-xs opacity-70">${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%</div>${clickable ? '<div class="text-[10px] opacity-60 mt-1">Ver calendario ↗</div>' : ''}</td>`;
+                return `<td ${clickable ? `class="month-cell px-3 py-3 ${v >= 0 ? 'text-success' : 'text-danger'}" role="button" tabindex="0" title="Ver detalle diario de ${meses[month]} ${year}" data-calendar-year="${year}" data-calendar-month="${month}" onclick="openMonthlyCalendar(${year},${month})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openMonthlyCalendar(${year},${month})}"` : `class="px-3 py-3 ${v >= 0 ? 'text-success' : 'text-danger'}"`} style="background:${clickable?bg:v>=0?'#cbd5e1':'#374151'};${clickable?'color:#172033':v>=0?'color:#111827':'color:#ffffff'}"><div class="font-bold">${money(v)}</div><div class="text-xs opacity-70">${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%</div></td>`;
             };
             const head = `<tr class="text-xs text-gray-400 uppercase"><th></th>${meses.map(m => `<th class="py-2">${m}</th>`).join('')}<th>Total</th></tr>`;
             const body = years.map(y => `<tr><th class="px-3 text-white">${y}</th>${by[y].map((v, i) => cell(v, max, y, i)).join('')}${cell(sum(by[y]), max * 4)}</tr>`).join('');
             const foot = `<tr><th class="px-3 text-white">Total</th>${colTot.map(v => cell(v, max * 2)).join('')}${cell(grand, max * 4)}</tr>`;
-            el.innerHTML = head + body + foot;
+            el.innerHTML = head + body + foot; if(!M("comparePanel").classList.contains("hidden")){renderCompareSystems();renderCompare();}
         }
 
         function getDailyMonthData(year, month) {
             const d = cur();
             const days = {};
             let total = 0, operations = 0;
-            (d?.deals || []).forEach(deal => {
-                const m = String(deal.time||'').match(/^(\d{4})\.(\d{2})\.(\d{2})/);
+            (d?.trades || []).forEach(deal => {
+                const m = String(deal.closeTime||'').match(/^(\d{4})\.(\d{2})\.(\d{2})/);
                 if (!m || deal.type === 'balance' || +m[1] !== year || (+m[2] - 1) !== month) return;
                 const day = +m[3];
                 if (!days[day]) days[day] = { profit: 0, operations: 0 };
-                days[day].profit += deal.profit;
+                days[day].profit += deal.net;
                 days[day].operations += 1;
-                total += deal.profit;
+                total += deal.net;
                 operations += 1;
             });
             for(const src of selected()) for(const r of src.reviewed||[]){const [y,m,day]=r.date.split("-").map(Number);if(y===year&&m===month+1){days[day] ||= {profit:0,operations:0};days[day].reviewed=true;}}
@@ -590,7 +595,7 @@ async function readReportFile(file) {
                 const dayClass = item ? (item.profit >= 0 ? 'positive' : 'negative') : '';
                 cells += `<${item ? 'button type="button"' : 'div'} class="calendar-day ${dayClass} ${isToday ? 'today' : ''} ${item ? 'clickable' : ''}" ${item ? `onclick="openDayDetail(${day},this)" aria-label="Ver operaciones del día ${day}"` : ''}>
                     <div class="text-xs text-gray-400">${day}</div>
-                    ${item ? `<div class="day-pnl text-sm font-bold mt-3 ${color(item.profit)}">${item.profit >= 0 ? '+' : ''}${money(item.profit)}</div><div class="text-[11px] text-gray-400 mt-1">${item.operations?`Movimientos: ${item.operations}`:"Revisado · sin inversión"}</div>` : '<div class="text-xs text-gray-600 mt-3">—</div>'}
+                    ${item ? `<div class="day-pnl text-sm font-bold mt-3 ${color(item.profit)}">${item.profit >= 0 ? '+' : ''}${money(item.profit)}</div><div class="text-[11px] text-gray-400 mt-1">${item.operations?`Inversiones: ${item.operations}`:"Revisado · sin inversión"}</div>` : '<div class="text-xs text-gray-600 mt-3">—</div>'}
                 </${item ? 'button' : 'div'}>`;
             }
             const trailing = (7 - ((mondayOffset + daysInMonth) % 7)) % 7;
@@ -599,7 +604,7 @@ async function readReportFile(file) {
         }
 
         function openDayDetail(day, trigger) {
-            selectedDay = day; dayTrigger = trigger;
+            selectedDay = day; dayTrigger = trigger; document.getElementById("dailyMoves").open=false;
             renderDayDetail();
             document.getElementById('dayDetailBackdrop').classList.add('open');
             document.getElementById('closeDayButton').focus();
@@ -624,7 +629,7 @@ async function readReportFile(file) {
             const txt = v => escapeHtml(v === null || v === undefined || v === '' ? '—' : v);
             document.getElementById('dayDetailTitle').textContent = `Detalle del ${selectedDay}/${calendarMonth+1}/${calendarYear}`;
             document.getElementById('dayDetailSubtitle').textContent = `${d.fileName}`;
-            document.getElementById('dayDetailSummary').innerHTML = [['Resultado diario',money(sum(deals,'profit'))],['Operaciones cerradas',trades.length],['Neto de operaciones cerradas',money(sum(trades,'net'))]].map(([label,value])=>`<div class="bg-slate-900/70 p-3 rounded-lg"><div class="text-xs text-gray-400">${label}</div><div class="font-bold text-lg mt-1">${value}</div></div>`).join('');
+            document.getElementById('dayDetailSummary').innerHTML = [['Resultado diario',money(sum(trades,'net'))],['Operaciones cerradas',trades.length],['Neto de operaciones cerradas',money(sum(trades,'net'))]].map(([label,value])=>`<div class="bg-slate-900/70 p-3 rounded-lg"><div class="text-xs text-gray-400">${label}</div><div class="font-bold text-lg mt-1">${value}</div></div>`).join('');
             document.getElementById('dayTradeBody').innerHTML = trades.map(t=>row([txt(nameOf(t.source)),txt(t.symbol),txt(t.direction),txt(t.volume),txt((t.dateOnly?manualDisplay(t):adjustedTime(t.openTime,t.source))),txt((t.dateOnly?t.closeTime.slice(0,10):adjustedTime(t.closeTime,t.source))),txt(t.openTime ? t.openPrice : null),txt(t.closePrice),money(t.net)+manualActions(t)])).join('') || '<tr><td colspan="9" class="p-3 text-gray-400">No hay operaciones cerradas en este día.</td></tr>';
             document.getElementById('dayDealBody').innerHTML = deals.map(t=>row([txt(nameOf(t.source)),txt(adjustedTime(t.time,t.source)),txt(t.symbol),txt([t.type,t.dir].filter(Boolean).join(' / ')),txt(t.price),money(t.commission||0),money(t.swap||0),money(t.profit)])).join('') || '<tr><td colspan="8" class="p-3 text-gray-400">Sin movimientos.</td></tr>';
         }
@@ -639,6 +644,8 @@ async function readReportFile(file) {
                 { label: 'Tasa de acierto', value: d.winRate.toFixed(2) + '%', color: 'text-white' },
                 { label: 'Factor de beneficio', value: d.profitFactor.toFixed(2), color: 'text-white' },
                 { label: 'Drawdown de balance', value: formatCurrency(d.maxDrawdown), color: 'text-danger' },
+                { label: 'Calmar', value: riskStats(d).calmar, color:'text-white' },
+                { label: 'Factor de recuperación', value:riskStats(d).recovery, color:'text-white' },
                 { label: 'Beneficio esperado', value: formatCurrency(d.expectancy), color: d.expectancy >= 0 ? 'text-success' : 'text-danger' },
             ];
             kpis.forEach(k => {
@@ -724,12 +731,12 @@ async function readReportFile(file) {
         }
         function renderManager(){
             document.getElementById('strategyManager').classList.toggle('hidden',!loadedData.length);
-            document.getElementById('strategyRows').innerHTML=loadedData.map((d,i)=>`<div class="flex flex-wrap items-center gap-3 bg-slate-900/60 p-2 rounded"><input type="checkbox" aria-label="Seleccionar sistema" ${d.selected!==false?'checked':''} onchange="toggleStrategy(${i},this.checked)"><input type="color" class="system-color" value="${systemColor(d)}" title="Color de la línea" aria-label="Color de ${escapeHtml(nameOf(d))}" onchange="editStrategy(${i},'color',this.value)"><input aria-label="Nombre de sistema" class="bg-panel p-2 rounded flex-1 min-w-32" value="${escapeHtml(nameOf(d))}" onchange="editStrategy(${i},'name',this.value)"><span class="text-xs text-gray-400">${escapeHtml(d.fileName)} · ${d.trades.length} ops.${d.manual ? ` · ${(d.reviewed||[]).length} días sin inversión` : ""}</span>${d.manual ? `<label class="text-xs">Versión <select class="bg-panel p-2 rounded" onchange="setRatio(${i},this.value)">${(ratioKeys(d).length?ratioKeys(d):[1]).map(r=>`<option value="${r}" ${r===activeRatio(d)?'selected':''}>1:${r}</option>`).join('')}</select></label><button class="text-blue-300" onclick="openManual(${i})">Añadir</button>` : ""}<label class="text-xs">Horario <select class="bg-panel p-2 rounded" onchange="editStrategy(${i},'timeOffset',Number(this.value))">${Array.from({length:47},(_,j)=>j-23).map(n=>`<option value="${n}" ${n===(d.timeOffset||0)?'selected':''}>${offsetLabel(n)}</option>`).join('')}</select></label><button class="text-red-400 p-2" onclick="removeStrategy(${i})">Eliminar</button></div>`).join('');
+            document.getElementById('strategyRows').innerHTML=loadedData.map((d,i)=>!systemVisible(d)?"":`<div data-system-index="${i}" class="flex flex-wrap items-center gap-3 bg-slate-900/60 p-2 rounded"><span class="drag-handle" draggable="true" ondragstart="startSystemDrag(event,${i})" title="Arrastrar para ordenar">⠿</span><input type="checkbox" aria-label="Seleccionar sistema" ${d.selected!==false?'checked':''} onchange="toggleStrategy(${i},this.checked)"><input type="color" class="system-color" value="${systemColor(d)}" title="Color de la línea" aria-label="Color de ${escapeHtml(nameOf(d))}" onchange="editStrategy(${i},'color',this.value)"><input aria-label="Nombre de sistema" class="bg-panel p-2 rounded flex-1 min-w-32" value="${escapeHtml(nameOf(d))}" onchange="editStrategy(${i},'name',this.value)"><span class="text-xs text-gray-300 whitespace-nowrap">${systemPeriod(d)}</span><span class="text-xs text-gray-400">${escapeHtml(d.fileName)} · ${d.trades.length} ops.${d.manual ? ` · ${(d.reviewed||[]).length} días sin inversión` : ""}</span>${d.manual ? `<label class="text-xs">Versión <select class="bg-panel p-2 rounded" onchange="setRatio(${i},this.value)">${(ratioKeys(d).length?ratioKeys(d):[1]).map(r=>`<option value="${r}" ${r===activeRatio(d)?'selected':''}>1:${r}</option>`).join('')}</select></label><button class="text-blue-300" onclick="openManual(${i})">Añadir</button>` : ""}<label class="text-xs">Horario <select class="bg-panel p-2 rounded" onchange="editStrategy(${i},'timeOffset',Number(this.value))">${Array.from({length:47},(_,j)=>j-23).map(n=>`<option value="${n}" ${n===(d.timeOffset||0)?'selected':''}>${offsetLabel(n)}</option>`).join('')}</select></label><button class="text-red-400 p-2" onclick="removeStrategy(${i})">Eliminar</button></div>`).join('');
             const ds=selected(),base=capitalBase(ds),mode=document.getElementById('capitalMode').value;
             document.getElementById('capitalNote').textContent=`${ds.length} seleccionados · Base: ${formatCurrency(base)} · ${mode==='shared'?'Capital compartido: base manual o depósito del primer sistema seleccionado.':'Capital independiente: suma de depósitos.'} `;
         }
         function toggleStrategy(i,v){loadedData[i].selected=v;refreshViews();}
-        function selectAll(v){loadedData.forEach(d=>d.selected=v);refreshViews();}
+        function selectAll(v){loadedData.filter(systemVisible).forEach(d=>d.selected=v);refreshViews();}
         async function editStrategy(i,key,value){const d=loadedData[i];if(!d)return; if(key==='name')value=String(value).trim().slice(0,150)||d.fileName; if(key==='color'&&!/^#[0-9a-f]{6}$/i.test(value))return; await cloudEdit(d,key,value);}
         async function removeStrategy(i){const d=loadedData[i];if(d&&confirm('¿Eliminar de la nube '+nameOf(d)+'?'))await cloudRemove(d);}
         const statEl = id => document.getElementById(id);
@@ -917,7 +924,23 @@ async function readReportFile(file) {
         function reportPrefix(a,b,key){return a.length<=b.length&&a.every((row,i)=>key(row)===key(b[i]));}
         function reportContains(a,b){return !a.manual&&!b.manual&&a.initial===b.initial&&a.trades.length>0&&reportPrefix(a.deals,b.deals,reportDealKey)&&reportPrefix(a.trades,b.trades,reportTradeKey);}
         function mergeReport(old,incoming){if(!reportContains(old,incoming))throw Error('Los historiales no coinciden.');return {...old,...incoming,deals:[...old.deals,...incoming.deals.slice(old.deals.length)],trades:[...old.trades,...incoming.trades.slice(old.trades.length)],color:old.color,name:old.name,timeOffset:old.timeOffset,id:old.id,created:old.created,revision:old.revision,selected:old.selected};}
-        window.appBridge={get:()=>loadedData,set:rows=>{loadedData=rows;refreshViews();},parse:parseMT5Report,read:readReportFile,colors,refresh:refreshViews,reportContains,mergeReport};
+        function systemVisible(d){const f=document.getElementById('systemFilter')?.value||'all';return f==='all'||(f==='manual')===!!d.manual;}
+        function sortSystems(rows){let order=[];try{order=JSON.parse(localStorage.getItem('metricas-order-'+(window.manualUid?.()||''))||'[]');}catch{} const rank=new Map(order.map((id,i)=>[id,i]));return [...rows].sort((a,b)=>(rank.get(a.id)??1e9)-(rank.get(b.id)??1e9));}
+        function startSystemDrag(e,i){e.dataTransfer.setData('text/plain',String(i));e.dataTransfer.effectAllowed='move';}
+        document.getElementById('strategyRows').addEventListener('dragover',e=>{if(e.target.closest('[data-system-index]')){e.preventDefault();e.dataTransfer.dropEffect='move';}});
+        document.getElementById('strategyRows').addEventListener('drop',e=>{const row=e.target.closest('[data-system-index]');if(!row)return;e.preventDefault();const raw=e.dataTransfer.getData('text/plain');if(!/^\d+$/.test(raw))return;const a=+raw,b=+row.dataset.systemIndex;if(a===b||!loadedData[a]||!loadedData[b])return;const [d]=loadedData.splice(a,1);loadedData.splice(b,0,d);try{localStorage.setItem('metricas-order-'+(window.manualUid?.()||''),JSON.stringify(loadedData.map(x=>x.id)));}catch{}refreshViews();});
+        function systemPeriod(d){let first='',last='';for(const t of d.trades||[]){const a=t.openTime||t.closeTime,b=t.closeTime||a;if(dated(a)&&(!first||a<first))first=a;if(dated(b)&&(!last||b>last))last=b;}const fmt=x=>{const [y,m,day]=x.slice(0,10).split('.');return `${+day} ${['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][+m-1]} ${y}`;};return first&&last?`${fmt(first)} – ${fmt(last)}`:'—';}
+        function heatColor(value,base){const x=Math.min(1,Math.abs(value)/(base>0?base*.10:10000));const a=[250,239,179],b=value<0?[231,116,125]:[76,193,151];return `rgb(${a.map((v,i)=>Math.round(v+(b[i]-v)*x)).join(',')})`;}
+        function riskStats(d){let bal=d.initial,peak=bal,dd=0;const grouped=new Map();for(const t of d.deals)grouped.set(t.time,(grouped.get(t.time)||0)+t.profit);for(const v of grouped.values()){bal+=v;peak=Math.max(peak,bal);if(peak>0)dd=Math.max(dd,(peak-bal)/peak);}const first=d.deals[0]?.time,last=d.deals.at(-1)?.time;const stamp=x=>Date.parse(String(x||'').slice(0,10).replace(/\./g,'-'));const years=(stamp(last)-stamp(first))/31557600000;const cagr=years>=1&&d.initial>0&&bal>0?Math.pow(bal/d.initial,1/years)-1:NaN;return {calmar:dd>0&&Number.isFinite(cagr)?(cagr/dd).toFixed(2):'—',recovery:d.maxDrawdown>0?(d.netProfit/d.maxDrawdown).toFixed(2):'—'};}
+        function toggleCompare(){const p=M('comparePanel');p.classList.toggle('hidden');M('compareGrid').classList.toggle('dual',!p.classList.contains('hidden'));if(!p.classList.contains('hidden')){renderCompareSystems();renderCompare();}}
+        function renderChoiceList(id){const el=M(id);const prev=new Map([...el.querySelectorAll('input')].map(x=>[x.value,x.checked]));el.innerHTML=loadedData.map(d=>`<label class="text-xs bg-panel rounded px-2 py-1"><input type="checkbox" value="${escapeHtml(d.id)}" ${ (prev.has(d.id)?prev.get(d.id):d.selected!==false&&systemVisible(d))?'checked':''} onchange="${id==='compareSystems'?'renderCompare()':"M('examResult').innerHTML=''"}"> ${escapeHtml(nameOf(d))}</label>`).join('');}
+        function renderCompareSystems(){renderChoiceList('compareSystems');}
+        function choiceData(id){const ids=new Set([...M(id).querySelectorAll('input:checked')].map(x=>x.value));return loadedData.filter(d=>ids.has(d.id)).map(d=>d.manual?ratioView(d,activeRatio(d)):d);}
+        function renderCompare(){const ds=choiceData('compareSystems'),base=Number(M('compCapital').value),from=Number(M('compFrom').value)||0,to=Number(M('compTo').value)||9999,by={};if(!(base>0)||!ds.length){M('compareMonthly').innerHTML='<tr><td>Selecciona sistemas y capital válido.</td></tr>';return;}const original=capitalBase(ds);if(!(original>0)){M('compareMonthly').innerHTML='<tr><td>Capital original no disponible.</td></tr>';return;}for(const d of ds){for(const t of d.trades){const m=String(t.closeTime||'').match(/^(\d{4})\.(\d{2})/);if(!m||+m[1]<from||+m[1]>to)continue;const row=by[m[1]]||=(Array(12).fill(null));row[+m[2]-1]=(row[+m[2]-1]||0)+t.net*base/original;}}const fmt=v=>formatCurrency(v);const cell=v=>v===null?'<td>—</td>':`<td style="background:${heatColor(v,base)};color:#172033"><b>${fmt(v)}</b><div class="text-xs">${(v/base*100).toFixed(2)}%</div></td>`;M('compareMonthly').innerHTML='<tr><th></th>'+['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic','Total'].map(m=>`<th>${m}</th>`).join('')+'</tr>'+Object.keys(by).sort().map(y=>`<tr><th>${y}</th>${by[y].map(cell).join('')}${cell(by[y].reduce((a,b)=>a+(b||0),0))}</tr>`).join('');}
+        function renderExamSystems(){renderChoiceList('examSystems');M('examResult').innerHTML='';}
+        function runExam(){const ds=choiceData('examSystems'),base=+M('examCapital').value,target=+M('examTarget').value,dl=+M('examDaily').value,ml=+M('examMax').value,risk=+M('examRisk').value,n=+M('examHorizon').value;const out=M('examResult');if(!ds.length||![base,target,dl,ml].every(v=>Number.isFinite(v)&&v>0)||!Number.isFinite(risk)||risk<0||!Number.isInteger(n)||n<1){out.textContent='Revisa los parámetros.';return;}const original=capitalBase(ds);if(!(original>0)){out.textContent='Capital original no disponible.';return;}const by=new Map();for(const d of ds)for(const t of d.trades){if(!dated(t.closeTime))continue;const key=t.closeTime.slice(0,10);by.set(key,(by.get(key)||0)+t.net/original*100);}const days=[...by].sort((a,b)=>a[0].localeCompare(b[0])).map(x=>x[1]);if(days.length<n){out.textContent=`Muestra insuficiente: ${days.length} días con cierres.`;return;}let pass=0,fail=0,pending=0,possible=0;for(let i=0;i<=days.length-n;i++){let acc=0,done=false,uncertain=false;for(let j=i;j<i+n;j++){const v=days[j];if(-risk<=-dl||acc-risk<=-ml)uncertain=true;acc+=v;if(v<=-dl||acc<=-ml){fail++;done=true;break;}if(acc>=target){pass++;if(uncertain)possible++;done=true;break;}}if(!done)pending++;}const count=days.length-n+1;const pct=x=>(100*x/count).toFixed(1)+'%';out.innerHTML=`<div class="grid grid-cols-2 lg:grid-cols-4 gap-3">${[['Aprobación por cierre',pct(pass)],['Incumplimiento por cierre',pct(fail)],['Sin resolución',pct(pending)],['Aprobaciones con riesgo flotante hipotético',pct(possible)]].map(([k,v])=>`<div class="bg-panel p-3 rounded"><div class="text-xs text-gray-400">${k}</div><div class="text-xl font-bold">${v}</div></div>`).join('')}</div><p class="text-xs text-gray-400">${count} ventanas históricas solapadas de ${n} días con cierres; no son probabilidades independientes. Pérdida máxima fija sobre capital inicial. Escenario flotante: caída hipotética de ${risk}% desde el balance al iniciar cada día; no es una cota verificada. No contempla secuencia intradía ni posiciones de días anteriores. Capital: ${formatCurrency(base)}; objetivo: ${formatCurrency(base*target/100)}. ${ds.some(d=>d.manual)?'La muestra manual puede contener fechas no observadas. ':''}</p>`;}
+
+        window.appBridge={get:()=>loadedData,set:rows=>{loadedData=sortSystems(rows);refreshViews();},parse:parseMT5Report,read:readReportFile,colors,refresh:refreshViews,reportContains,mergeReport};
     </script>
     <script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-app.js';
