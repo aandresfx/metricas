@@ -67,7 +67,7 @@
 :root[data-palette="lavender"]{--surface-body:#171322;--surface-card:#252035;--surface-control:#352d48;--surface-dark:#201a30;--surface-header:#2e263f;--surface-border:#4b405e;--surface-border-strong:#625475;--surface-nav:#211b30;--surface-hover:#403653;--row-odd:#251f33;--row-even:#201a2c;--nav-rgb:33 27 48;--control-rgb:53 45 72}
 body aside{transition:none!important} #navToggle{margin:8px 0 8px 16px;align-self:flex-start} body.nav-collapsed #navToggle{margin-left:12px} .theme-picker{display:flex;gap:8px;padding:10px 16px;flex-wrap:wrap}.theme-picker button{width:24px;height:24px;border-radius:50%;border:1px solid #94a3b8}.theme-picker button[aria-pressed="true"]{outline:2px solid #e2e8f0;outline-offset:2px} body.nav-collapsed .theme-picker{padding:10px;justify-content:center}.compare-chip{display:inline-flex;align-items:center;gap:5px;padding:3px 6px;font-size:11px}.compare-weight{width:48px;background:var(--surface-dark);border:1px solid var(--surface-border);border-radius:5px;text-align:right;padding:2px 3px;color:#f8fafc} #compCapital{width:110px} 
  .bg-slate-900\/60,.bg-slate-900\/70{background:var(--surface-dark)}
-</style>
+.period-charts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.assessment-table{width:100%;font-size:12px;text-align:left}.assessment-table th,.assessment-table td{padding:8px;border-bottom:1px solid #7773;vertical-align:top}.assessment-table th{white-space:nowrap}.assessment-table tbody tr:nth-child(even){background:#8881}@media(max-width:1100px){.period-charts{grid-template-columns:1fr}}</style>
 <script>try{const t=localStorage.getItem('metricas.palette');if(['blue','teal','lavender'].includes(t))document.documentElement.dataset.palette=t;}catch{}</script></head>
 <body class="flex h-screen overflow-hidden">
     <aside class="w-64 bg-dark border-r border-panel flex flex-col">
@@ -115,13 +115,8 @@ body aside{transition:none!important} #navToggle{margin:8px 0 8px 16px;align-sel
                     <h3 class="text-lg font-semibold mb-4">Curva de rendimiento realizado</h3>
                     <div class="flex flex-wrap gap-2 mb-3"><select id="curveMode" onchange="syncCurveControls(this)" class="bg-panel p-2 rounded text-sm"><option value="both">Ambas</option><option value="individual">Individuales</option><option value="combined">Combinada</option></select><select id="curveUnit" onchange="syncCurveControls(this)" class="bg-panel p-2 rounded text-sm"><option value="usd">USD</option><option value="pct">%</option></select></div><div class="equity-frame"><canvas id="equityChart"></canvas></div>
                 </div>
-            <div class="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
-                <section class="glass-panel p-5 overflow-x-auto min-w-0"><h3 class="font-bold">Comparación de cierres R:R</h3><div id="ratioComparison"></div><p class="text-xs text-gray-400">Drawdown diario de balance.</p></section>
-                <div class="glass-panel p-6">
-                    <h3 class="text-lg font-semibold mb-4">Resultado por día de la semana</h3>
-                    <canvas id="weekdayChart"></canvas>
-                </div>
-            </div>
+            <div class="period-charts">
+<section class="glass-panel p-4 min-w-0"><h3 class="font-semibold mb-3">Resultado por día de la semana</h3><div style="height:260px"><canvas id="weekdayChart"></canvas></div></section><section class="glass-panel p-4 min-w-0"><h3 class="font-semibold mb-3">Resultado por mes del año</h3><div style="height:260px"><canvas id="monthResultChart"></canvas></div></section><section class="glass-panel p-4 min-w-0"><h3 class="font-semibold mb-3">Resultado por año</h3><div style="height:260px"><canvas id="yearResultChart"></canvas></div></section></div>
             <div class="glass-panel p-6 overflow-x-auto">
                 <h3 class="text-lg font-semibold mb-4">Resumen Comparativo</h3>
                 <table class="w-full text-left text-sm text-gray-400">
@@ -139,6 +134,8 @@ body aside{transition:none!important} #navToggle{margin:8px 0 8px 16px;align-sel
                     <tbody id="summaryTableBody"></tbody>
                 </table>
             </div>
+            <section class="glass-panel p-5"><h3 class="font-semibold mb-3">Valoración de sistemas y portafolio</h3><div id="portfolioAssessment"></div></section>
+            <details class="glass-panel p-5"><summary class="cursor-pointer font-semibold">Comparación de cierres R:R</summary><div class="overflow-x-auto" id="ratioComparison"></div></details>
         </div>
         <div id="view-trades" class="hidden">
             <div class="flex justify-between items-center mb-4">
@@ -213,12 +210,12 @@ body aside{transition:none!important} #navToggle{margin:8px 0 8px 16px;align-sel
                 <label>Capital inicial <input id="manCapital" type="text" inputmode="decimal" value="$100.000" required class="block w-full bg-panel p-2 rounded"></label>
                 <label>Activo <input id="manSymbol" required maxlength="40" value="XAUUSD" class="block w-full bg-panel p-2 rounded"></label>
               </div>
-              <details class="bg-slate-900 p-3 rounded space-y-2"><summary class="font-semibold cursor-pointer">Muestreo de días históricos</summary><div class="grid grid-cols-2 gap-2"><label>Desde <input id="manFrom" type="date" class="block w-full bg-panel p-2 rounded"></label><label>Hasta <input id="manTo" type="date" class="block w-full bg-panel p-2 rounded"></label></div><div class="flex flex-wrap gap-2 items-center"><label><input id="manWeekdays" type="checkbox" checked> Solo lunes a viernes</label><button type="button" onclick="drawManualDay()" class="bg-panel px-3 py-2 rounded">Sortear día</button><button type="button" onclick="markManualDay()" class="bg-panel px-3 py-2 rounded">Guardar día revisado sin inversión</button></div><p id="manDrawStatus" class="text-xs text-gray-400"></p></details>
+              <details class="bg-slate-900 p-3 rounded space-y-2"><summary class="font-semibold cursor-pointer">Muestreo de días históricos</summary><div class="grid grid-cols-2 gap-2"><label>Desde <input id="manFrom" type="date" class="block w-full bg-panel p-2 rounded"></label><label>Hasta <input id="manTo" type="date" class="block w-full bg-panel p-2 rounded"></label></div><div class="flex flex-wrap gap-2 items-center"><label><input id="manWeekdays" type="checkbox" checked> Solo lunes a viernes</label><button type="button" onclick="drawManualDay()" class="bg-panel px-3 py-2 rounded">Sortear día</button></div><p id="manDrawStatus" class="text-xs text-gray-400"></p></details>
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-3"><label class="block">Fecha <input id="manDateText" inputmode="numeric" autocomplete="off" placeholder="011021" class="block w-full bg-panel p-2 rounded" required><input id="manDate" type="hidden"></label><label class="block">Hora <div class="relative"><input id="manHour" type="text" inputmode="numeric" autocomplete="off" placeholder="23:59" maxlength="5" class="block w-full bg-panel p-2 rounded" style="padding-right:3rem"><span class="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 text-sm">hs</span></div></label><label>UTC <select id="manUTC" class="block w-full bg-panel p-2 rounded" onchange="rememberUTC()"></select></label></div>
               <div class="text-sm text-gray-400">Resultados según R:R <span class="text-xs text-gray-400">· Riesgo 1%</span></div>
               <div id="manRatios" class="space-y-2"></div>
               <div id="manPreview" class="text-xs text-gray-400"></div>
-              <button id="manAdd" type="button" onclick="saveManual(false,true)" class="bg-panel border border-slate-600 p-3 w-full font-medium disabled:opacity-40">＋ Añadir inversión</button><button id="manSave" class="bg-accent rounded p-3 w-full font-bold">Guardar inversión</button><p id="manStatus" role="status" class="text-sm text-gray-400"></p>
+              <button id="manNoTrade" type="button" onclick="markManualDay()" class="bg-panel border border-slate-600 p-3 w-full rounded-xl font-medium">Día sin inversiones</button><button id="manAdd" type="button" onclick="saveManual(false,true)" class="bg-panel border border-slate-600 p-3 w-full font-medium disabled:opacity-40">＋ Añadir inversión</button><button id="manSave" class="bg-accent rounded p-3 w-full font-bold">Guardar inversión</button><p id="manStatus" role="status" class="text-sm text-gray-400"></p>
             </form>
           </section>
         </div>
@@ -486,7 +483,7 @@ async function readReportFile(file) {
 
         function updateDashboard() {
             if (!cur()) return;
-            updateKPIs();ratioComparison();
+            updateKPIs();ratioComparison();renderPortfolioAssessment();
             updateSummaryTable();
             updateTradesTable();
             updateMonthly();
@@ -732,27 +729,37 @@ async function readReportFile(file) {
             const chart=new Chart(canvas,{type:'line',data:{datasets},options:{responsive:true,maintainAspectRatio:false,devicePixelRatio:Math.max(2,window.devicePixelRatio||1),animation:false,interaction:{mode:'nearest',intersect:false},plugins:{legend:{labels:{color:'#94a3b8'}},tooltip:{callbacks:{title:items=>items.length?new Date(items[0].parsed.x).toISOString().slice(0,19).replace('T',' '):''}}},scales:{x:{type:'linear',min,max,afterBuildTicks:semesterTicks,ticks:{autoSkip:false,maxRotation:0,minRotation:0,color:'#94a3b8',callback:v=>new Date(v).getUTCMonth()===0?String(new Date(v).getUTCFullYear()):''},grid:{color:ctx=>new Date(ctx.tick.value).getUTCMonth()===6?'rgba(148,163,184,.09)':'rgba(148,163,184,.20)',lineWidth:1}},y:{ticks:{color:'#94a3b8',callback:v=>pct?v+'%':formatCurrency(v)},grid:{color:'#1e293b'}}}}});
             if(analysis)analysisEquityChart=chart;else equityChart=chart;
         }
+        const extraPeriodCharts = {};
         function updateWeekdayChart() {
-            const ctx = document.getElementById('weekdayChart').getContext('2d');
-            const days = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
-            const pnl = [0, 0, 0, 0, 0, 0, 0];
-            const data = cur();
-            if (!data) return;
-            data.deals.forEach(deal => {
-                const m = String(deal.time||'').match(/(\d{4})\.(\d{2})\.(\d{2})/);
-                if (!m) return;
-                const date = new Date(+m[1], +m[2] - 1, +m[3]); // fecha local, sin desfase de zona horaria
-                pnl[(date.getDay() + 6) % 7] += deal.profit;
-            });
-            if (weekdayChart) weekdayChart.destroy();
-            weekdayChart = new Chart(ctx, {
-                type: 'bar',
-                data: { labels: days, datasets: [{ label: 'Resultado', data: pnl, backgroundColor: pnl.map(v => v >= 0 ? '#10b981' : '#ef4444'), borderRadius: 4 }] },
-                options: {
-                    responsive: true, plugins: { legend: { display: false } },
-                    scales: { x: { grid: { display: false }, ticks: { color: '#94a3b8' } }, y: { grid: { color: '#1e293b' }, ticks: { color: '#94a3b8' } } }
-                }
-            });
+            const data=cur(); if(!data)return;
+            const days=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'], months=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+            const dp=Array(7).fill(0),mp=Array(12).fill(0),yp=new Map();
+            for(const t of data.trades){const m=String(t.closeTime||'').match(/^(\d{4})\.(\d{2})\.(\d{2})/);if(!m)continue;const dt=new Date(Date.UTC(+m[1],+m[2]-1,+m[3])),v=Number(t.net)||0;dp[(dt.getUTCDay()+6)%7]+=v;mp[+m[2]-1]+=v;yp.set(m[1],(yp.get(m[1])||0)+v);}
+            const years=[...yp.keys()].sort();
+            for(const [id,labels,values] of [['weekdayChart',days,dp],['monthResultChart',months,mp],['yearResultChart',years,years.map(y=>yp.get(y))]]){
+                extraPeriodCharts[id]?.destroy();extraPeriodCharts[id]=new Chart(M(id),{type:'bar',data:{labels,datasets:[{data:values,backgroundColor:values.map(v=>v>=0?'#10b981':'#ef4444'),borderRadius:3}]},options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>formatCurrency(c.raw)}}},scales:{x:{grid:{display:false},ticks:{color:'#94a3b8'}},y:{grid:{color:'#8882'},ticks:{color:'#94a3b8',callback:v=>formatCurrency(v)}}}}});
+            }
+        }
+        // Valoración descriptiva, no estimación de probabilidad futura.
+        function assessmentStats(ds,base){
+            const rows=curveRows(ds),trades=ds.flatMap(d=>d.trades),n=trades.length;
+            let peak=0,dd=0,positive=0,negative=0;for(const r of rows){peak=Math.max(peak,r.acc);dd=Math.max(dd,peak-r.acc);}
+            for(const t of trades){const v=Number(t.net)||0;if(v>0)positive+=v;else negative-=v;}
+            const net=rows.at(-1)?.acc||0,pf=negative?positive/negative:positive?Infinity:null;
+            const first=rows[0]?.time,last=rows.at(-1)?.time,stamp=x=>Date.parse(String(x).slice(0,10).replace(/\./g,'-')+'T00:00:00Z');
+            const years=(stamp(last)-stamp(first))/31557600000,ddPct=base>0?100*dd/base:null;
+            const recovery=dd>0?net/dd:null,annualRecovery=years>=1&&dd>0?net/dd/years:null;
+            const clamp=x=>Math.max(0,Math.min(1,x));
+            const score=n>=100&&years>=1&&dd>0&&base>0&&Number.isFinite(pf)?Math.round(40*clamp((pf-1)/.5)+40*clamp(annualRecovery/2)+20*clamp(1-ddPct/30)):null;
+            return {n,net,pf,dd,ddPct,recovery,annualRecovery,score,years};
+        }
+        function renderPortfolioAssessment(){
+            const ds=selected(),base=capitalBase(ds),all=assessmentStats(ds,base),fmt=v=>v===null||!Number.isFinite(v)?v===Infinity?'∞':'—':v.toFixed(2),score=x=>x.score===null?'Muestra insuficiente / no evaluable':x.score+'/100';
+            const money=v=>formatCurrency(v),signed=v=>(v>0?'+':'')+money(v);
+            const rows=ds.map(d=>{const x=assessmentStats([d],d.initial),without=assessmentStats(ds.filter(z=>z.id!==d.id),base),delta=all.dd-without.dd,benefit=all.net-without.net;
+                const strengths=[],weakness=[];if(x.pf!==null&&x.pf>1)strengths.push('Beneficio bruto supera pérdidas');if(x.annualRecovery!==null&&x.annualRecovery>=1)strengths.push('Buena recuperación anualizada');if(x.pf!==null&&x.pf<=1)weakness.push('Sin ventaja neta por operaciones');if(x.ddPct!==null&&x.ddPct>=15)weakness.push('DD elevado');if(x.score===null)weakness.push('Evidencia insuficiente para puntuar');if(x.annualRecovery!==null&&x.annualRecovery<1)weakness.push('Recuperación anualizada baja');
+                return `<tr><td>${escapeHtml(nameOf(d))}</td><td>${score(x)}</td><td>${fmt(x.pf)}</td><td>${fmt(x.ddPct)}%</td><td>${fmt(x.recovery)}</td><td>${strengths.join(' · ')||'—'}</td><td>${weakness.join(' · ')||'—'}</td><td>${signed(benefit)}</td><td>${signed(delta)}</td></tr>`;}).join('');
+            M('portfolioAssessment').innerHTML=`<div class="overflow-x-auto"><table class="assessment-table"><thead><tr>${['Sistema','Puntaje','Factor beneficio','DD / base','Recuperación','Fortalezas','Debilidades','Δ beneficio','Δ DD'].map(x=>'<th>'+x+'</th>').join('')}</tr></thead><tbody>${rows}</tbody></table></div><div class="bg-panel rounded-xl p-4 mt-4"><div class="text-sm text-gray-400">Valoración del portafolio</div><div class="text-2xl font-bold">${score(all)}</div><div class="text-sm mt-2">Beneficio ${money(all.net)} · DD ${money(all.dd)} · Recuperación ${fmt(all.recovery)} · Factor beneficio ${fmt(all.pf)}</div></div><details class="mt-3 text-sm text-gray-400"><summary class="cursor-pointer">Cómo interpretar las métricas y el puntaje</summary><p class="mt-2">Factor de beneficio: ganancias netas de operaciones positivas / pérdidas netas absolutas. DD: caída máxima de balance realizado desde un máximo previo; DD / base utiliza el capital inicial. Recuperación: beneficio realizado / DD. Beneficio esperado (tabla superior): promedio monetario por operación; acierto: proporción de operaciones positivas.</p><p class="mt-2">Puntaje orientativo: 40 puntos por factor de beneficio (1 a 1.5), 40 por recuperación anualizada lineal (0 a 2), 20 por DD/base (0 a 30%, inverso). Cada componente se limita a su intervalo. Requiere 100 operaciones, un año de historial, DD positivo y factor de beneficio finito; no es validación estadística ni probabilidad de éxito.</p><p class="mt-2">Δ beneficio y Δ DD: portafolio completo menos portafolio sin el sistema, manteniendo los demás pesos y la base de referencia. Δ DD positivo significa que añade disminución; negativo significa que la reduce. Se usa todo el historial disponible, incluso períodos distintos. No mide equidad flotante ni simultaneidad de posiciones. Los resultados manuales usan el horario estadístico disponible y el R:R seleccionado.</p></details>`;
         }
         function refreshViews(){
             invalidateMC();tradePage=0;renderManager();showView(currentView);updateDashboard();
@@ -891,10 +898,9 @@ async function readReportFile(file) {
             } else if (value === -1) {
                 for (const k of ratioChoices) if (k >= r) next[k] = -1;
             } else {
-                next[r] = value;
                 for (const k of ratioChoices) {
+                    if (k <= r && (k === r || next[k] !== k)) next[k] = 0;
                     if (k > r && next[k] === k) delete next[k];
-                    if (k < r && next[k] === -1) delete next[k];
                 }
             }
             return next;
@@ -956,7 +962,7 @@ async function readReportFile(file) {
         function rebuildManual(d){d.trades.sort((a,b)=>a.closeTime.localeCompare(b.closeTime));let balance=d.initial,peak=balance,dd=0;d.deals=d.trades.map(t=>{balance+=t.net;peak=Math.max(peak,balance);dd=Math.max(dd,peak-balance);return {time:t.closeTime,profit:t.net,balance,type:t.direction==='Largo'?'sell':'buy',dir:'out',symbol:t.symbol,volume:t.volume,price:t.closePrice,rawProfit:t.profit,commission:t.commission,swap:t.swap,comment:t.comment};});d.netProfit=sumField(d.trades,'net');d.totalTrades=d.trades.length;const wins=d.trades.filter(t=>t.net>0),loss=-sumField(d.trades.filter(t=>t.net<0),'net');d.winRate=d.totalTrades?wins.length/d.totalTrades*100:0;d.profitFactor=loss?sumField(wins,'net')/loss:wins.length?null:0;d.expectancy=d.totalTrades?d.netProfit/d.totalTrades:0;d.maxDrawdown=dd;if(d.manual){let acc=0,top=0,max=0;const days=new Map();for(const t of d.trades){const day=t.closeTime.slice(0,10);days.set(day,(days.get(day)||0)+t.net);}for(const value of days.values()){acc+=value;top=Math.max(top,acc);max=Math.max(max,top-acc);}d.maxDrawdown=max;}return d;}
         async function deleteManualTrade(id){const old=loadedData.find(d=>d.manual&&d.trades.some(t=>t.manualId===id));if(!old||!confirm('¿Eliminar esta inversión manual y todos sus resultados R:R?'))return;try{await window.cloudManualSave(rebuildManual({...old,trades:old.trades.filter(t=>t.manualId!==id)}));}catch(e){alert(e.message);}}
         async function saveManual(noTrade=false,keepImage=false){if(manualBusy)return;manualBusy=true;const status=M('manStatus');M('manualForm').inert=true;M('manAdd').disabled=true;try{const old=loadedData.find(x=>x.id===mv('manStrategy')),name=old?nameOf(old):mv('manName').trim(),symbol=mv('manSymbol').trim().toUpperCase(),date=mv('manDate'),capital=manualCapital();if(!name||!symbol||!date||date>isoDay(new Date())||!Number.isFinite(capital)||capital<=0)throw Error('Completa sistema, activo, fecha histórica y capital válido.');if(!noTrade&&!M('manualForm').reportValidity())return;const d=old?{...old,trades:[...old.trades],reviewed:[...(old.reviewed||[])]}:{id:'manual-'+crypto.randomUUID(),manual:true,name,fileName:'Registro manual',initial:capital,created:Date.now(),revision:0,timeOffset:0,color:colors[loadedData.length%colors.length],trades:[],reviewed:[]};const same=t=>t.symbol===symbol&&t.openTime.slice(0,10)===date.replace(/-/g,'.');if(noTrade){if(d.trades.some(same))throw Error('Ya hay inversiones registradas para ese día y activo.');if(d.reviewed.some(x=>x.symbol===symbol&&x.date===date))throw Error('Ese día ya está revisado.');d.reviewed.push({date,symbol});}else{const hour=mv('manHour').trim();if(!validManualHour(hour))throw Error('Ingresa una hora válida (00:00–23:59).');const results=manualResults();if(Object.keys(results).length!==ratioChoices.length)throw Error('Selecciona un resultado para cada ratio.');const r=results[1],net=Math.round(capital*r)/100,stamp=date.replace(/-/g,'.')+' 00:00:00';const t={manualId:crypto.randomUUID(),symbol,direction:'—',volume:0,openTime:stamp,closeTime:stamp,openPrice:0,closePrice:0,profit:net,commission:0,swap:0,net,riskPct:1,ratio:1,resultR:r,results,dateOnly:true,manualHour:hour,manualUTC:Number(mv('manUTC')),comment:'Registro multirratio',hasImage:!!manualImage};checkManualDuplicate(d.trades,t);d.reviewed=d.reviewed.filter(x=>!(x.symbol===symbol&&x.date===date));d.trades.push(t);if(manualImage){const uid=window.manualUid();if(!uid)throw Error('Inicia sesión.');if(!manualImageId||manualImageUid!==uid){manualImageId=crypto.randomUUID();manualImageUid=uid;await imageStore(uid+':'+manualImageId,manualImage).catch(e=>{manualImageId=null;manualImageUid=null;throw e;});}t.imageId=manualImageId;if(window.manualUid()!==uid)throw Error('La sesión cambió.');}}manualBusy=true;M('manSave').disabled=true;const saved=await window.cloudManualSave(rebuildManual(d));M('manStrategy').replaceChildren(new Option('＋ Nuevo sistema',''),...loadedData.filter(x=>x.manual).map(x=>new Option(nameOf(x),x.id)));M('manStrategy').value=saved.id;manualStrategyChanged();if(!keepImage)clearManualImage();M('manHour').value='';resetRatios();manualPreview();status.textContent=noTrade?'Día sin inversión guardado.':keepImage?'Inversión guardada. Añade la siguiente.':'Inversión guardada correctamente.';if(keepImage)M('manHour').focus();}catch(e){status.textContent=e.message;}finally{manualBusy=false;M('manualForm').inert=false;M('manAdd').disabled=M('manSave').disabled=!window.manualUid();if(keepImage)M('manHour').focus();}}
-        function markManualDay(){saveManual(true);}
+        function markManualDay(){if(Object.keys(manualResults()).length&&!confirm("Hay resultados seleccionados. ¿Registrar igualmente un día sin inversiones?"))return;saveManual(true);}
         M('manualForm').addEventListener('submit',e=>{e.preventDefault();saveManual();});
 
         function reportDealKey(t){return JSON.stringify([t.time,t.type,t.dir,t.symbol,t.volume,t.price,t.rawProfit,t.commission,t.swap,t.profit,t.balance,t.comment]);}
@@ -1009,7 +1015,7 @@ const app=initializeApp({apiKey:'AIzaSyBsVZH9Oohcr2e9Xo_j4G-lMTEXMBwQX-8',authDo
 const auth=getAuth(app),db=getFirestore(app),bridge=window.appBridge;
 const el=id=>document.getElementById(id);let busy=false,ready=false;
 const status=msg=>el('cloudStatus').textContent=msg;
-function controls(){const signed=!!auth.currentUser;el('loginBtn').disabled=busy;el('loginBtn').classList.toggle('hidden',signed);for(const id of ['logoutBtn','refreshBtn']){el(id).classList.toggle('hidden',!signed);el(id).disabled=busy;}el('fileInput').disabled=el('importBtn').disabled=!signed||busy||!ready;el('strategyManager').inert=busy;el('manualBtn').disabled=!signed||busy||!ready;el('backupBtn').disabled=!signed||busy||!ready;el('manSave').disabled=el('manAdd').disabled=!signed||busy||!ready;}
+function controls(){const signed=!!auth.currentUser;el('loginBtn').disabled=busy;el('loginBtn').classList.toggle('hidden',signed);for(const id of ['logoutBtn','refreshBtn']){el(id).classList.toggle('hidden',!signed);el(id).disabled=busy;}el('fileInput').disabled=el('importBtn').disabled=!signed||busy||!ready;el('strategyManager').inert=busy;el('manualBtn').disabled=!signed||busy||!ready;el('backupBtn').disabled=!signed||busy||!ready;el('manNoTrade').disabled=el('manSave').disabled=el('manAdd').disabled=!signed||busy||!ready;}
 const reports=uid=>collection(db,'users',uid,'reports');
 const report=(uid,id)=>doc(reports(uid),id);
 const parts=(uid,id)=>collection(report(uid,id),'parts');
