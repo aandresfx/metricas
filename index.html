@@ -44,20 +44,49 @@
         .system-color{appearance:none;-webkit-appearance:none;width:24px;height:24px;padding:3px;border:0;background:transparent;cursor:pointer;flex-shrink:0}.system-color::-webkit-color-swatch-wrapper{padding:0}.system-color::-webkit-color-swatch{border:1px solid #64748b;border-radius:50%}.system-color::-moz-color-swatch{border:1px solid #64748b;border-radius:50%}.system-color:focus-visible{outline:2px solid #93c5fd;border-radius:50%}
     
 #strategyRows input[type=checkbox]{width:24px;height:24px;cursor:pointer;flex-shrink:0;accent-color:#3b82f6} .drag-handle{cursor:grab;color:#94a3b8;font-size:20px;touch-action:none} .drag-over{outline:2px solid #60a5fa} .month-cell{white-space:nowrap} #monthlyTable td,#compareMonthly td{padding:8px 5px;white-space:nowrap} .compare-wrap{overflow:auto} .compare-wrap table{min-width:850px} .compare-grid{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)} .compare-grid.dual{grid-template-columns:repeat(2,minmax(0,1fr))} @media(max-width:1100px){.compare-grid.dual{grid-template-columns:minmax(0,1fr)}}
+
+/* Calendarios comparables y navegación plegable. */
+#appSidebar { position:relative; flex-shrink:0; width:16rem; }
+#appSidebar.sidebar-mini { width:3.75rem; }
+#appSidebar.sidebar-mini .brand-name { display:none; }
+#appSidebar.sidebar-mini .brand-row { padding:1rem .5rem; justify-content:center; }
+#appSidebar.sidebar-mini nav { padding:0 .5rem; }
+#appSidebar.sidebar-mini .nav-link { font-size:0; gap:0; justify-content:center; padding:.65rem 0; }
+#appSidebar .nav-link svg { flex-shrink:0; }
+#sidebarToggle { display:block; margin:.5rem auto 1rem; width:2.2rem; height:2.2rem; border-radius:.4rem; color:#94a3b8; background:#1e293b; }
+#calendarCard { min-width:0; }
+#compareGrid { align-items:start; }
+#compareGrid.dual { grid-template-columns:repeat(2,minmax(0,1fr)); }
+#compareGrid .compare-wrap { min-width:0; overflow:auto; max-height:75vh; scrollbar-gutter:stable; }
+#compareGrid table { table-layout:fixed; width:100%; min-width:1000px; border-spacing:2px; font-variant-numeric:tabular-nums; }
+#compareGrid th,#compareGrid td { padding:5px 3px; text-align:center; vertical-align:middle; height:48px; white-space:nowrap; overflow:hidden; }
+#compareGrid thead th { position:sticky; top:0; z-index:3; background:#151e2e; height:30px; }
+#compareGrid tr>th:first-child { position:sticky; left:0; z-index:2; background:#151e2e; width:52px; }
+#compareGrid thead tr>th:first-child { z-index:4; }
+#compareGrid.compact table { min-width:660px; font-size:10px; border-spacing:1px; }
+#compareGrid.compact th,#compareGrid.compact td { padding:3px 1px; height:40px; }
+#compareGrid.compact thead th { height:27px; }
+#compareGrid.compact tr>th:first-child { width:37px; }
+#compareGrid.compact td .text-xs { font-size:9px; line-height:1.25; }
+#compareGrid.compact td .font-bold { font-size:10px; letter-spacing:-.2px; }
+#compareGrid .calendar-blank { background:#0f172a; color:#64748b; }
+#compareSystems input[type=number] { width:3.7rem; padding:2px 4px; }
+#compareSystems .compare-choice { display:inline-flex; align-items:center; gap:5px; }
+@media(max-width:760px){#compareGrid.dual { grid-template-columns:repeat(2,minmax(0,1fr)); } #calendarCard { padding:12px; }}
 </style>
 </head>
 <body class="flex h-screen overflow-hidden">
-    <aside class="w-64 bg-dark border-r border-panel flex flex-col">
-        <div class="p-6 flex items-center gap-3">
+    <aside id="appSidebar" class="bg-dark border-r border-panel flex flex-col">
+        <div class="brand-row p-6 flex items-center gap-3">
             <img src="./logo%20nuevo.png" alt="Logo de Métricas" class="w-8 h-8 rounded-full object-contain shrink-0">
-            <span class="text-xl font-bold">Métricas</span>
+            <span class="brand-name text-xl font-bold">Métricas</span>
         </div>
-        <nav class="flex-1 px-4 space-y-2">
-            <a href="#" data-view="dashboard" onclick="showView('dashboard');return false;" class="nav-link flex items-center gap-3 px-3 py-2 rounded-lg"><i data-lucide="home" class="w-5 h-5"></i> Panel</a>
-            <a href="#" data-view="trades" onclick="showView('trades');return false;" class="nav-link flex items-center gap-3 px-3 py-2 rounded-lg"><i data-lucide="list" class="w-5 h-5"></i> Inversiones</a>
-            <a href="#" data-view="analisis" onclick="showView('analisis');return false;" class="nav-link flex items-center gap-3 px-3 py-2 rounded-lg"><i data-lucide="bar-chart-2" class="w-5 h-5"></i> Análisis</a>
-            <a href="#" data-view="correlation" onclick="showView('correlation');return false;" class="nav-link flex items-center gap-3 px-3 py-2 rounded-lg"><i data-lucide="grid-3x3" class="w-5 h-5"></i> Correlación</a>
-            <a href="#" data-view="projection" onclick="showView('projection');return false;" class="nav-link flex items-center gap-3 px-3 py-2 rounded-lg"><i data-lucide="chart-line" class="w-5 h-5"></i> Proyección</a>
+        <button id="sidebarToggle" type="button" onclick="toggleSidebar()" title="Contraer menú lateral" aria-label="Contraer menú lateral" aria-expanded="true">«</button><nav class="flex-1 px-4 space-y-2">
+            <a href="#" data-view="dashboard" title="Panel" aria-label="Panel" onclick="showView('dashboard');return false;" class="nav-link flex items-center gap-3 px-3 py-2 rounded-lg"><i data-lucide="home" class="w-5 h-5"></i> Panel</a>
+            <a href="#" data-view="trades" title="Inversiones" aria-label="Inversiones" onclick="showView('trades');return false;" class="nav-link flex items-center gap-3 px-3 py-2 rounded-lg"><i data-lucide="list" class="w-5 h-5"></i> Inversiones</a>
+            <a href="#" data-view="analisis" title="Análisis" aria-label="Análisis" onclick="showView('analisis');return false;" class="nav-link flex items-center gap-3 px-3 py-2 rounded-lg"><i data-lucide="bar-chart-2" class="w-5 h-5"></i> Análisis</a>
+            <a href="#" data-view="correlation" title="Correlación" aria-label="Correlación" onclick="showView('correlation');return false;" class="nav-link flex items-center gap-3 px-3 py-2 rounded-lg"><i data-lucide="grid-3x3" class="w-5 h-5"></i> Correlación</a>
+            <a href="#" data-view="projection" title="Proyección" aria-label="Proyección" onclick="showView('projection');return false;" class="nav-link flex items-center gap-3 px-3 py-2 rounded-lg"><i data-lucide="chart-line" class="w-5 h-5"></i> Proyección</a>
         </nav>
     </aside>
     <main class="flex-1 overflow-y-auto p-8">
@@ -142,9 +171,13 @@
                     <h3 class="text-lg font-semibold mb-4">Curva de rendimiento realizado</h3>
                     <div class="flex flex-wrap gap-2 mb-3"><select id="analysisCurveMode" onchange="syncCurveControls(this)" class="bg-panel p-2 rounded text-sm"><option value="both">Ambas</option><option value="individual">Individuales</option><option value="combined">Combinada</option></select><select id="analysisCurveUnit" onchange="syncCurveControls(this)" class="bg-panel p-2 rounded text-sm"><option value="usd">USD</option><option value="pct">%</option></select></div><div class="equity-frame"><canvas id="analysisEquityChart"></canvas></div>
                 </div>
-            <div class="glass-panel p-6 overflow-x-auto">
-                <div class="flex flex-wrap items-center gap-3 mb-4"><h3 class="font-semibold mr-auto">Resultado mensual</h3><label>Desde <input id="calFrom" type="number" placeholder="2015" class="bg-panel p-2 rounded w-24" onchange="updateMonthly()"></label><label>Hasta <input id="calTo" type="number" placeholder="2026" class="bg-panel p-2 rounded w-24" onchange="updateMonthly()"></label><button class="bg-panel px-3 py-2 rounded" onclick="toggleCompare()">Comparar calendarios</button></div><div id="compareGrid" class="compare-grid"><div class="compare-wrap">
-                <table id="monthlyTable" class="w-full text-center text-sm border-separate" style="border-spacing:2px"></table></div><div id="comparePanel" class="hidden compare-wrap"><div class="flex flex-wrap gap-2 mb-3"><label>Desde <input id="compFrom" type="number" class="bg-panel p-2 rounded w-24" onchange="renderCompare()"></label><label>Hasta <input id="compTo" type="number" class="bg-panel p-2 rounded w-24" onchange="renderCompare()"></label><label>Capital <input id="compCapital" type="number" min="1" value="10000" class="bg-panel p-2 rounded w-32" onchange="renderCompare()"></label></div><div id="compareSystems" class="flex flex-wrap gap-2 mb-3"></div><table id="compareMonthly" class="w-full text-center text-sm border-separate" style="border-spacing:2px"></table></div></div>
+            <div id="calendarCard" class="glass-panel p-6">
+                <div class="flex flex-wrap items-center gap-3 mb-4"><h3 class="font-semibold mr-auto">Resultado mensual</h3><label>Desde <input id="calFrom" type="number" placeholder="2015" class="bg-panel p-2 rounded w-24" onchange="updateMonthly()"></label><label>Hasta <input id="calTo" type="number" placeholder="2026" class="bg-panel p-2 rounded w-24" onchange="updateMonthly()"></label><button id="compareToggle" class="bg-panel px-3 py-2 rounded" onclick="toggleCompare()" aria-expanded="false">Comparar calendarios</button></div>
+                <div id="compareControls" class="hidden mb-4 space-y-2 border-t border-panel pt-3">
+                    <div class="flex flex-wrap items-center gap-2"><span class="text-sm font-semibold mr-2">Comparación</span><label>Desde <input id="compFrom" type="number" class="bg-panel p-2 rounded w-24" placeholder="Autom." onchange="updateMonthly()"></label><label>Hasta <input id="compTo" type="number" class="bg-panel p-2 rounded w-24" placeholder="Autom." onchange="updateMonthly()"></label><label>Capital <input id="compCapital" type="number" min="1" value="10000" class="bg-panel p-2 rounded w-32" onchange="updateMonthly()"></label><button id="calendarDensity" class="bg-panel px-3 py-2 rounded text-sm" onclick="toggleCalendarDensity()">Vista amplia</button><button class="bg-panel px-3 py-2 rounded text-sm" onclick="copyComparison()" title="Copiar selección y pesos principales">Igualar al principal</button></div>
+                    <div id="compareSystems" class="flex flex-wrap gap-2"></div><p id="compareNote" class="text-xs text-gray-400"></p>
+                </div>
+                <div id="compareGrid" class="compare-grid"><div id="mainCalendarScroll" class="compare-wrap"><table id="monthlyTable" class="w-full text-center text-sm border-separate"></table></div><div id="comparePanel" class="hidden compare-wrap"><table id="compareMonthly" class="w-full text-center text-sm border-separate"></table></div></div>
             </div>
             <div class="glass-panel p-5"><h3 class="font-semibold mb-3">Pérdidas diarias extremas</h3><div id="tailMetrics" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div><details class="mt-3"><summary class="cursor-pointer">Ver peores días</summary><select id="tailCount" onchange="renderTail()" class="bg-panel rounded p-2 mt-2"><option>10</option><option>50</option><option>100</option></select><div id="tailTable" class="overflow-auto max-h-96 mt-2"></div></details></div>
         </div>
@@ -269,9 +302,9 @@
         const rawSelected=()=>loadedData.filter(d=>d.selected!==false&&systemVisible(d)&&systemWeight(d)>0).map(d=>d.manual?ratioView(d,activeRatio(d)):d);
         const portfolioMode=()=>document.getElementById('capitalMode').value;
         function originalBase(ds){if(portfolioMode()==='separate')return ds.reduce((a,d)=>a+Number(d._originalInitial??d.initial),0);const manual=Number(document.getElementById('sharedCapital').value);return manual>0?manual:Number(ds[0]?._originalInitial??ds[0]?.initial??0);}
-        function portfolioView(raw,base=originalBase(raw)){
-            const ds=raw.filter(d=>systemWeight(d)>0&&Number(d.initial)>0),mode=portfolioMode(),total=ds.reduce((a,d)=>a+systemWeight(d),0);
-            return ds.map(d=>{const w=systemWeight(d),allocation=mode==='allocated'?base*w/total:mode==='separate'?d.initial:base,scale=allocation/d.initial*(mode==='allocated'?1:w);
+        function portfolioView(raw,base=originalBase(raw),getWeight=systemWeight){
+            const ds=raw.filter(d=>getWeight(d)>0&&Number(d.initial)>0),mode=portfolioMode(),total=ds.reduce((a,d)=>a+getWeight(d),0);
+            return ds.map(d=>{const w=getWeight(d),allocation=mode==='allocated'?base*w/total:mode==='separate'?d.initial:base,scale=allocation/d.initial*(mode==='allocated'?1:w);
                 const scaled=(t,keys)=>{const x={...t};for(const k of keys)if(Number.isFinite(t[k]))x[k]=t[k]*scale;return x;};
                 return {...d,_originalInitial:d.initial,_portfolioBase:base,_scale:scale,_weight:w,initial:allocation,netProfit:d.netProfit*scale,expectancy:d.expectancy*scale,maxDrawdown:d.maxDrawdown*scale,trades:d.trades.map(t=>scaled(t,['net','profit','commission','swap'])),deals:d.deals.map(t=>scaled(t,['profit','rawProfit','commission','swap']))};});
         }
@@ -516,35 +549,27 @@ async function readReportFile(file) {
                 </tr>`).join('');
         }
 
-        function updateMonthly() {
-            const d = cur(), el = document.getElementById('monthlyTable'); if (!d) return;
-            const meses = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
-            const by = {};
-            d.trades.forEach(x => {
-                const m = String(x.closeTime||'').match(/^(\d{4})\.(\d{2})\.(\d{2})/);
-                if (!m || x.type === 'balance') return;
-                by[m[1]] ||= Array(12).fill(null);
-                by[m[1]][+m[2] - 1] = (by[m[1]][+m[2] - 1] || 0) + x.net;
-            });
-            for(const src of selected()) for(const r of src.reviewed||[]){const [y,m]=r.date.split("-");by[y] ||= Array(12).fill(null);if(by[y][+m-1]===null)by[y][+m-1]=0;}
-            const years = Object.keys(by).sort().filter(y=>(!M("calFrom").value||+y>=+M("calFrom").value)&&(!M("calTo").value||+y<=+M("calTo").value));
-            const sum = a => a.reduce((t, v) => t + (v || 0), 0);
-            const colTot = Array.from({ length: 12 }, (_, i) => years.some(y => by[y][i] !== null) ? sum(years.map(y => by[y][i])) : null);
-            const grand = sum(colTot);
-            const max = Math.max(1, ...years.flatMap(y => by[y].filter(v => v !== null).map(Math.abs)));
-            const money = v => (v >= 0 ? '+' : '-') + new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(Math.abs(v));
-            const cell = (v, big, year, month) => {
-                if (v === null) return '<td class="px-3 py-3 text-gray-600" style="background:#0f172a">–</td>';
-                const a = (0.1 + 0.3 * Math.min(1, Math.abs(v) / (big || max))).toFixed(2);
-                const bg = heatColor(v,d.initial);
-                const pct = d.initial ? (v / d.initial * 100) : 0;
-                const clickable = year !== undefined && month !== undefined;
-                return `<td ${clickable ? `class="month-cell px-3 py-3 ${v >= 0 ? 'text-success' : 'text-danger'}" role="button" tabindex="0" title="Ver detalle diario de ${meses[month]} ${year}" data-calendar-year="${year}" data-calendar-month="${month}" onclick="openMonthlyCalendar(${year},${month})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openMonthlyCalendar(${year},${month})}"` : `class="px-3 py-3 ${v >= 0 ? 'text-success' : 'text-danger'}"`} style="background:${clickable?bg:v>=0?'#cbd5e1':'#374151'};${clickable?'color:#172033':v>=0?'color:#111827':'color:#ffffff'}"><div class="font-bold">${money(v)}</div><div class="text-xs opacity-70">${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%</div></td>`;
-            };
-            const head = `<tr class="text-xs text-gray-400 uppercase"><th></th>${meses.map(m => `<th class="py-2">${m}</th>`).join('')}<th>Total</th></tr>`;
-            const body = years.map(y => `<tr><th class="px-3 text-white">${y}</th>${by[y].map((v, i) => cell(v, max, y, i)).join('')}${cell(sum(by[y]), max * 4)}</tr>`).join('');
-            const foot = `<tr><th class="px-3 text-white">Total</th>${colTot.map(v => cell(v, max * 2)).join('')}${cell(grand, max * 4)}</tr>`;
-            el.innerHTML = head + body + foot; renderTail(); if(!M("comparePanel").classList.contains("hidden")){renderCompareSystems();renderCompare();}
+        function calendarSeries(ds,base,from,to){
+            const by={};
+            const include=(y)=>+y>=from&&+y<=to;
+            for(const d of ds){for(const t of d.trades){const m=String(t.closeTime||'').match(/^(\d{4})\.(\d{2})\.(\d{2})/);if(!m||t.type==='balance'||!include(m[1]))continue;const row=by[m[1]]||=Array(12).fill(null);row[+m[2]-1]=(row[+m[2]-1]||0)+t.net;}
+                for(const r of d.reviewed||[]){const [y,m]=r.date.split('-');if(!include(y))continue;const row=by[y]||=Array(12).fill(null);if(row[+m-1]===null)row[+m-1]=0;}}
+            return {by,base};
+        }
+        function drawCalendar(el,series,years,clickable){
+            const {by,base}=series,months=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+            const sum=a=>a.reduce((s,v)=>s+(v||0),0),any=a=>a.some(v=>v!==null),totals=Array.from({length:12},(_,i)=>{const v=years.map(y=>by[y]?.[i]??null);return any(v)?sum(v):null;});
+            const fmt=v=>(v>=0?'+':'-')+new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(Math.abs(v));
+            const cell=(v,y,m)=>{if(v===null)return '<td class="calendar-blank">–</td>';const pct=base>0?v/base*100:0,isMonth=m!==undefined,canOpen=clickable&&isMonth;const tip=(isMonth?months[m]+' '+y+' · ':'')+formatCurrency(v)+' · '+pct.toFixed(2)+'%'+(canOpen?' · Ver detalle diario':'');return `<td class="${canOpen?'month-cell':''}" title="${escapeHtml(tip)}" ${canOpen?`role="button" tabindex="0" data-calendar-year="${y}" data-calendar-month="${m}" onclick="openMonthlyCalendar(${y},${m})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openMonthlyCalendar(${y},${m})}"`:''} style="background:${isMonth?heatColor(v,base):v>=0?'#cbd5e1':'#374151'};color:${isMonth||v>=0?'#172033':'#ffffff'}"><div class="font-bold">${fmt(v)}</div><div class="text-xs opacity-70">${pct>=0?'+':''}${pct.toFixed(2)}%</div></td>`;};
+            el.innerHTML='<thead><tr class="text-xs text-gray-400 uppercase"><th>Año</th>'+months.map(m=>`<th>${m}</th>`).join('')+'<th>Total</th></tr></thead><tbody>'+years.map(y=>{const row=by[y]||Array(12).fill(null);return `<tr><th>${y}</th>${row.map((v,i)=>cell(v,y,i)).join('')}${cell(any(row)?sum(row):null)}</tr>`;}).join('')+'</tbody><tfoot><tr><th>Total</th>'+totals.map(v=>cell(v)).join('')+cell(any(totals)?sum(totals):null)+'</tr></tfoot>';
+        }
+        function updateMonthly(){
+            const ds=selected(),base=capitalBase(ds),from=+M('calFrom').value||0,to=+M('calTo').value||9999;
+            const main=calendarSeries(ds,base,from,to),comparing=!M('comparePanel').classList.contains('hidden');
+            let other={by:{},base:0};if(comparing){renderCompareSystems();other=comparisonSeries();}
+            const observed=[...new Set([...Object.keys(main.by),...Object.keys(other.by)])].sort();
+            const years=observed.length?Array.from({length:+observed.at(-1)-+observed[0]+1},(_,i)=>String(+observed[0]+i)):[];
+            drawCalendar(M('monthlyTable'),main,years,true);if(comparing)drawCalendar(M('compareMonthly'),other,years,false);renderTail();
         }
 
         function getDailyMonthData(year, month) {
@@ -958,11 +983,29 @@ async function readReportFile(file) {
         function systemPeriod(d){let first='',last='';for(const t of d.trades||[]){const a=t.openTime||t.closeTime,b=t.closeTime||a;if(dated(a)&&(!first||a<first))first=a;if(dated(b)&&(!last||b>last))last=b;}const fmt=x=>{const [y,m,day]=x.slice(0,10).split('.');return `${+day} ${['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][+m-1]} ${y}`;};return first&&last?`${fmt(first)} – ${fmt(last)}`:'—';}
         function heatColor(value,base){const x=Math.min(1,Math.abs(value)/(base>0?base*.10:10000));const a=[250,239,179],b=value<0?[231,116,125]:[76,193,151];return `rgb(${a.map((v,i)=>Math.round(v+(b[i]-v)*x)).join(',')})`;}
         function riskStats(d){let bal=d.initial,peak=bal,dd=0;const grouped=new Map();for(const t of d.deals)grouped.set(t.time,(grouped.get(t.time)||0)+t.profit);for(const v of grouped.values()){bal+=v;peak=Math.max(peak,bal);if(peak>0)dd=Math.max(dd,(peak-bal)/peak);}const first=d.deals[0]?.time,last=d.deals.at(-1)?.time;const stamp=x=>Date.parse(String(x||'').slice(0,10).replace(/\./g,'-'));const years=(stamp(last)-stamp(first))/31557600000;const cagr=years>=1&&d.initial>0&&bal>0?Math.pow(bal/d.initial,1/years)-1:NaN;return {calmar:dd>0&&Number.isFinite(cagr)?(cagr/dd).toFixed(2):'—',recovery:d.maxDrawdown>0?(d.netProfit/d.maxDrawdown).toFixed(2):'—'};}
-        function toggleCompare(){const p=M('comparePanel');p.classList.toggle('hidden');M('compareGrid').classList.toggle('dual',!p.classList.contains('hidden'));if(!p.classList.contains('hidden')){renderCompareSystems();renderCompare();}}
-        function renderChoiceList(id){const el=M(id);const prev=new Map([...el.querySelectorAll('input')].map(x=>[x.value,x.checked]));el.innerHTML=loadedData.filter(d=>!isSystemHidden(d)).map(d=>`<label class="text-xs bg-panel rounded px-2 py-1"><input type="checkbox" value="${escapeHtml(d.id)}" ${ (prev.has(d.id)?prev.get(d.id):d.selected!==false&&systemVisible(d))?'checked':''} onchange="${id==='compareSystems'?'renderCompare()':""}"> ${escapeHtml(nameOf(d))}</label>`).join('');}
-        function renderCompareSystems(){renderChoiceList('compareSystems');}
-        function choiceData(id){const ids=new Set([...M(id).querySelectorAll('input:checked')].map(x=>x.value));return portfolioView(loadedData.filter(d=>ids.has(d.id)&&!isSystemHidden(d)&&systemWeight(d)>0).map(d=>d.manual?ratioView(d,activeRatio(d)):d));}
-        function renderCompare(){const ds=choiceData('compareSystems'),base=Number(M('compCapital').value),from=Number(M('compFrom').value)||0,to=Number(M('compTo').value)||9999,by={};if(!(base>0)||!ds.length){M('compareMonthly').innerHTML='<tr><td>Selecciona sistemas y capital válido.</td></tr>';return;}const original=capitalBase(ds);if(!(original>0)){M('compareMonthly').innerHTML='<tr><td>Capital original no disponible.</td></tr>';return;}for(const d of ds){for(const t of d.trades){const m=String(t.closeTime||'').match(/^(\d{4})\.(\d{2})/);if(!m||+m[1]<from||+m[1]>to)continue;const row=by[m[1]]||=(Array(12).fill(null));row[+m[2]-1]=(row[+m[2]-1]||0)+t.net*base/original;}}const fmt=v=>formatCurrency(v);const cell=v=>v===null?'<td>—</td>':`<td style="background:${heatColor(v,base)};color:#172033"><b>${fmt(v)}</b><div class="text-xs">${(v/base*100).toFixed(2)}%</div></td>`;M('compareMonthly').innerHTML='<tr><th></th>'+['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic','Total'].map(m=>`<th>${m}</th>`).join('')+'</tr>'+Object.keys(by).sort().map(y=>`<tr><th>${y}</th>${by[y].map(cell).join('')}${cell(by[y].reduce((a,b)=>a+(b||0),0))}</tr>`).join('');}
+        let compareCompact=true;
+        const comparisonPrefs=new Map();
+        let comparisonOwner=null;
+        function comparePreferences(){const owner=window.manualUid?.()||'local';if(owner!==comparisonOwner){comparisonPrefs.clear();comparisonOwner=owner;}return comparisonPrefs;}
+        function comparePref(d){const prefs=comparePreferences();if(!prefs.has(d.id))prefs.set(d.id,{checked:d.selected!==false&&systemVisible(d),weight:systemWeight(d)});return prefs.get(d.id);}
+        function renderCompareSystems(){const el=M('compareSystems');el.innerHTML=loadedData.filter(d=>!isSystemHidden(d)).map((d)=>{const p=comparePref(d),i=loadedData.indexOf(d);return `<div class="compare-choice text-xs bg-panel rounded px-2 py-1"><label><input type="checkbox" ${p.checked?'checked':''} onchange="setCompareChoice(${i},this.checked)"> ${escapeHtml(nameOf(d))}</label><label title="Peso independiente del calendario principal">Peso <input aria-label="Peso de comparación de ${escapeHtml(nameOf(d))}" type="number" min="0" max="10" step="0.05" value="${p.weight}" onchange="setCompareWeight(${i},this.value)"></label></div>`;}).join('');}
+        function setCompareChoice(i,v){const d=loadedData[i];if(!d)return;comparePref(d).checked=!!v;updateMonthly();}
+        function setCompareWeight(i,v){const d=loadedData[i],n=Number(v);if(!d)return;if(v!==''&&Number.isFinite(n)&&n>=0&&n<=10)comparePref(d).weight=n;updateMonthly();}
+        function copyComparison(){comparePreferences().clear();updateMonthly();}
+        function comparisonSeries(){const raw=loadedData.filter(d=>!isSystemHidden(d)&&comparePref(d).checked&&comparePref(d).weight>0).map(d=>d.manual?ratioView(d,activeRatio(d)):d),base=Number(M('compCapital').value),mode=portfolioMode(),from=Number(M('compFrom').value)||0,to=Number(M('compTo').value)||9999;
+            if(!(base>0)||!raw.length){M('compareNote').textContent='Selecciona sistemas con peso positivo y capital válido.';return {by:{},base:0};}
+            const sourceBase=mode==='separate'?raw.reduce((a,d)=>a+Number(d.initial),0):base;
+            const ds=portfolioView(raw,sourceBase, d=>comparePref(d).weight),factor=base/sourceBase;
+            const scaled=ds.map(d=>({...d,trades:d.trades.map(t=>({...t,net:t.net*factor}))}));
+            M('compareNote').textContent=`${ds.length} sistemas · ${mode==='shared'?'Capital compartido × peso':mode==='allocated'?'Capital distribuido según pesos':'Capital independiente, reescalado al capital indicado'} · pesos independientes del principal.`;
+            return calendarSeries(scaled,base,from,to);
+        }
+        function toggleCompare(){const p=M('comparePanel'),show=p.classList.contains('hidden');p.classList.toggle('hidden',!show);M('compareControls').classList.toggle('hidden',!show);M('compareGrid').classList.toggle('dual',show);M('compareGrid').classList.toggle('compact',show&&compareCompact);M('compareToggle').textContent=show?'Ocultar comparación':'Comparar calendarios';M('compareToggle').setAttribute('aria-expanded',String(show));updateMonthly();if(show){p.scrollTop=M('mainCalendarScroll').scrollTop;p.scrollLeft=M('mainCalendarScroll').scrollLeft;}}
+        function toggleCalendarDensity(){compareCompact=!compareCompact;M('compareGrid').classList.toggle('compact',compareCompact);M('calendarDensity').textContent=compareCompact?'Vista amplia':'Vista compacta';}
+        function applySidebar(mini){const el=M('appSidebar'),btn=M('sidebarToggle');el.classList.toggle('sidebar-mini',mini);btn.textContent=mini?'»':'«';btn.title=btn.getAttribute('aria-label')||'';btn.title=mini?'Expandir menú lateral':'Contraer menú lateral';btn.setAttribute('aria-label',btn.title);btn.setAttribute('aria-expanded',String(!mini));}
+        function toggleSidebar(){const mini=!M('appSidebar').classList.contains('sidebar-mini');applySidebar(mini);try{localStorage.setItem('metricas-sidebar-mini',String(mini));}catch{}}
+        function initCalendarLayout(){try{applySidebar(localStorage.getItem('metricas-sidebar-mini')==='true');}catch{}const a=M('mainCalendarScroll'),b=M('comparePanel');const sync=(x,y)=>{if(b.classList.contains('hidden'))return;if(Math.abs(x.scrollTop-y.scrollTop)>1)y.scrollTop=x.scrollTop;if(Math.abs(x.scrollLeft-y.scrollLeft)>1)y.scrollLeft=x.scrollLeft;};a.addEventListener('scroll',()=>sync(a,b));b.addEventListener('scroll',()=>sync(b,a));}
+        initCalendarLayout();
 
         const metricTips={'Beneficio Neto':'Suma de resultados realizados, incluidos costes registrados.','Operaciones':'Cantidad de inversiones cerradas; no equivale a observaciones independientes.','Tasa de acierto':'Ganadoras / todas las inversiones, incluidas neutras.','Factor de beneficio':'Ganancia bruta / pérdida bruta absoluta de inversiones netas.','Drawdown de balance':'Mayor descenso monetario desde un máximo del balance realizado.','Calmar':'Rentabilidad anual compuesta / drawdown relativo máximo de balance.','Factor de recuperación':'Beneficio neto / drawdown monetario máximo.','Beneficio esperado':'Beneficio neto medio por inversión.'};
         const rbMean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:NaN;
