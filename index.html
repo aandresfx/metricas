@@ -1045,7 +1045,26 @@ const report=(uid,id)=>doc(reports(uid),id);
 const parts=(uid,id)=>collection(report(uid,id),'parts');
 const error=e=>{console.error(e);status('Error: '+(e.code||e.message||e));};
 async function run(fn){if(busy)return;busy=true;controls();try{await fn();}catch(e){error(e);}finally{busy=false;controls();}}
-async function load(uid){ready=false;controls();status('Recuperando informes…');const snap=await getDocsFromServer(reports(uid));const old=new Map(bridge.get().map(d=>[d.id,d.selected]));const rows=[];for(const entry of snap.docs){const meta=entry.data();const chunks=(await getDocsFromServer(parts(uid,entry.id))).docs.map(d=>d.data()).sort((a,b)=>a.index-b.index);if(chunks.length!==meta.count||chunks.some((c,i)=>c.index!==i))throw Error('Informe incompleto: '+meta.name);const data=JSON.parse(chunks.map(c=>c.text).join(''));rows.push({...data,id:entry.id,name:meta.name,color:meta.color||data.color,timeOffset:meta.timeOffset||0,notes:meta.notes||data.notes||'',hidden:!!meta.hidden,weightPct:Number.isFinite(meta.weightPct)?meta.weightPct:(Number.isFinite(data.weightPct)?data.weightPct:100),selected:old.get(entry.id)!==false,created:meta.created,revision:meta.revision||0});}if(auth.currentUser?.uid!==uid)return;rows.sort((a,b)=>a.created-b.created||a.id.localeCompare(b.id));bridge.set(rows);ready=true;status(`${auth.currentUser.email} · ${rows.length} informes sincronizados`);}
+// Compression is lossless; legacy reports remain readable.
+async function encodeLargeReport(json){
+ const legacy=Array.from({length:Math.ceil(json.length/100000)},(_,i)=>json.slice(i*100000,(i+1)*100000));
+ if(legacy.length<=20)return {chunks:legacy,encoding:'json'};
+ if(typeof CompressionStream!=='function'||typeof DecompressionStream!=='function')throw Error('Este navegador no admite compresión de informes grandes. Actualiza el navegador.');
+ const compressed=new Uint8Array(await new Response(new Blob([json]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+ let binary='';for(let i=0;i<compressed.length;i+=16384)binary+=String.fromCharCode(...compressed.subarray(i,i+16384));
+ const encoded=btoa(binary),chunks=[];for(let i=0;i<encoded.length;i+=100000)chunks.push(encoded.slice(i,i+100000));
+ if(chunks.length>20)throw Error('Informe demasiado grande incluso comprimido ('+chunks.length+' fragmentos; máximo 20). Se requiere almacenamiento por lotes.');
+ return {chunks,encoding:'gzip-base64'};
+}
+async function decodeStoredReport(chunks,encoding){
+ const payload=chunks.map(c=>c.text).join('');
+ if(!encoding||encoding==='json')return JSON.parse(payload);
+ if(encoding!=='gzip-base64')throw Error('Formato de informe desconocido: '+encoding);
+ const bytes=Uint8Array.from(atob(payload),c=>c.charCodeAt(0));
+ const json=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+ return JSON.parse(json);
+}
+async function load(uid){ready=false;controls();status('Recuperando informes…');const snap=await getDocsFromServer(reports(uid));const old=new Map(bridge.get().map(d=>[d.id,d.selected]));const rows=[];for(const entry of snap.docs){const meta=entry.data();const chunks=(await getDocsFromServer(parts(uid,entry.id))).docs.map(d=>d.data()).sort((a,b)=>a.index-b.index);if(chunks.length!==meta.count||chunks.some((c,i)=>c.index!==i))throw Error('Informe incompleto: '+meta.name);const data=await decodeStoredReport(chunks,meta.encoding);rows.push({...data,id:entry.id,name:meta.name,color:meta.color||data.color,timeOffset:meta.timeOffset||0,notes:meta.notes||data.notes||'',hidden:!!meta.hidden,weightPct:Number.isFinite(meta.weightPct)?meta.weightPct:(Number.isFinite(data.weightPct)?data.weightPct:100),selected:old.get(entry.id)!==false,created:meta.created,revision:meta.revision||0});}if(auth.currentUser?.uid!==uid)return;rows.sort((a,b)=>a.created-b.created||a.id.localeCompare(b.id));bridge.set(rows);ready=true;status(`${auth.currentUser.email} · ${rows.length} informes sincronizados`);}
 window.manualUid=()=>auth.currentUser?.uid||'';
 window.cloudManualSave=async(data)=>{if(busy||!ready||!auth.currentUser)throw Error('Sin conexión disponible o sincronización en curso');busy=true;controls();try{const uid=auth.currentUser.uid,id=data.id;const clean={...data};for(const k of ['id','selected','revision','created','name','timeOffset'])delete clean[k];const json=JSON.stringify(clean),chunks=[];for(let i=0;i<json.length;i+=100000)chunks.push(json.slice(i,i+100000));if(chunks.length>20)throw Error('Sistema demasiado grande. Crea otro sistema.');const ref=report(uid,id);const revision=await runTransaction(db,async tx=>{const snap=await tx.get(ref);const old=snap.exists()?snap.data():null;if((old?.revision||0)!==(data.revision||0)||(!old&&data.revision))throw Error('El sistema cambió en otro dispositivo. Sincroniza antes de guardar.');if(old&&data.revision===0)throw Error('Identificador ya existente');const meta={name:data.name,color:old?.color||data.color||bridge.colors[0],timeOffset:data.timeOffset||0,notes:data.notes||old?.notes||'',hidden:!!(data.hidden??old?.hidden),weightPct:Number.isFinite(data.weightPct)?data.weightPct:(Number.isFinite(old?.weightPct)?old.weightPct:100),count:chunks.length,created:data.created||Date.now(),revision:(old?.revision||0)+1};chunks.forEach((text,index)=>tx.set(doc(parts(uid,id),String(index)),{index,text}));for(let i=chunks.length;i<(old?.count||0);i++)tx.delete(doc(parts(uid,id),String(i)));tx.set(ref,meta);return meta.revision;});if(auth.currentUser?.uid!==uid)throw Error('La sesión cambió');const next={...data,revision,selected:data.selected!==false};bridge.set([...bridge.get().filter(d=>d.id!==id),next].sort((a,b)=>a.created-b.created||a.id.localeCompare(b.id)));status('Registro manual guardado en Firebase');return next;}finally{busy=false;controls();}};
 window.cloudLogin=()=>run(async()=>{await signInWithPopup(auth,new GoogleAuthProvider());});
@@ -1073,13 +1092,12 @@ window.cloudImport=files=>run(async()=>{
   if(!old&&existing.some(d=>d.id===id))throw Error('Identificador ya registrado; no se sobrescribió.');
   const merged=old?bridge.mergeReport(old,data):{...data,color:bridge.colors[bridge.get().length%bridge.colors.length]};
   const clean={...merged};for(const k of ['id','selected','revision','created','name','timeOffset'])delete clean[k];
-  const json=JSON.stringify(clean),chunks=[];for(let i=0;i<json.length;i+=100000)chunks.push(json.slice(i,i+100000));
-  if(chunks.length>20)throw Error('Informe demasiado grande para una importación atómica');
+  const json=JSON.stringify(clean),{chunks,encoding}=await encodeLargeReport(json);
   const ref=report(uid,id);
   const meta=await runTransaction(db,async tx=>{
    const snap=await tx.get(ref),current=snap.exists()?snap.data():null;
    if(old?(!current||(current.revision||0)!==(old.revision||0)||current.count===undefined):!!current)throw Error('El informe cambió en otro dispositivo. Sincroniza y vuelve a importar.');
-   const next={notes:current?.notes||'',hidden:!!current?.hidden,weightPct:current?.weightPct??100,color:current?.color||merged.color||bridge.colors[0],name:current?.name||file.name.replace(/\.html?$/i,''),timeOffset:current?.timeOffset||0,count:chunks.length,created:current?.created||Date.now(),revision:(current?.revision||0)+1};
+   const next={notes:current?.notes||'',hidden:!!current?.hidden,weightPct:current?.weightPct??100,color:current?.color||merged.color||bridge.colors[0],name:current?.name||file.name.replace(/\.html?$/i,''),timeOffset:current?.timeOffset||0,count:chunks.length,encoding,created:current?.created||Date.now(),revision:(current?.revision||0)+1};
    chunks.forEach((text,index)=>tx.set(doc(parts(uid,id),String(index)),{index,text}));
    for(let i=chunks.length;i<(current?.count||0);i++)tx.delete(doc(parts(uid,id),String(i)));
    tx.set(ref,next);return next;
