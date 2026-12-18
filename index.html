@@ -85,6 +85,7 @@ html[data-palette="light"],html[data-palette="lilac"]{color-scheme:light} :is(ht
 </style><style>.direction-choice{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:4px}.direction-choice button{border:1px solid var(--surface-border);background:var(--surface-control);color:#a7b0bc;padding:9px 8px;border-radius:12px;font-size:13px;cursor:pointer}.direction-choice button[data-side="Largo"][aria-pressed="true"]{color:#10b981!important;border-color:#10b981;background:#103b39}.direction-choice button[data-side="Corto"][aria-pressed="true"]{color:#ef4444!important;border-color:#ef4444;background:#39232f}.direction-choice button:focus-visible{outline:2px solid #93c5fd;outline-offset:2px}</style><style>#individualCalendars table{min-width:850px}#individualCalendars td{padding:8px 5px;white-space:nowrap}#optResults table{min-width:820px}#optResults td,#optResults th{white-space:nowrap}<style>
 .manager-table tfoot td{background:var(--surface-header);border-top:1px solid var(--surface-border);padding:6px 4px;text-align:center}
 .weight-total-cell{font-variant-numeric:tabular-nums}
+#topHeaderBody.collapsed{display:none}
 #strategyManager.collapsed #managerBody{display:none}
 #strategyRows tr{position:relative}
 #strategyRows tr.drag-over::before,
@@ -95,7 +96,7 @@ html[data-palette="light"],html[data-palette="lilac"]{color-scheme:light} :is(ht
 body.lasso-active{user-select:none;cursor:crosshair}
 #monthlyTable,#compareMonthly,#individualCalendars table{border-spacing:4px !important}
 .cal-cell{border-radius:6px;padding:8px 6px;background-image:linear-gradient(180deg,rgba(255,255,255,.16),rgba(0,0,0,.18));box-shadow:inset 0 1px 2px rgba(255,255,255,.12),inset 0 -2px 5px rgba(0,0,0,.22);border:1px solid transparent;transition:transform .15s ease,filter .15s ease,box-shadow .15s ease;will-change:transform}
-.cal-cell.cal-positive{border-color:rgba(20,184,166,.85);box-shadow:inset 0 1px 2px rgba(255,255,255,.12),inset 0 -2px 5px rgba(0,0,0,.22),0 0 9px rgba(20,184,166,.45)}
+.cal-cell.cal-positive{border-color:transparent;box-shadow:inset 0 1px 2px rgba(255,255,255,.12),inset 0 -2px 5px rgba(0,0,0,.22),0 0 9px rgba(20,184,166,.45)}
 .cal-cell.cal-negative{border-color:rgba(239,68,68,.85);box-shadow:inset 0 1px 2px rgba(255,255,255,.12),inset 0 -2px 5px rgba(0,0,0,.22),0 0 9px rgba(239,68,68,.45)}
 .cal-cell.cal-neutral{border-color:rgba(148,163,184,.40)}
 .cal-cell.cal-empty{background:transparent;box-shadow:none;border-color:transparent;color:#64748b}
@@ -136,7 +137,7 @@ body.lasso-active{user-select:none;cursor:crosshair}
         </nav>
     </aside>
     <main class="flex-1 overflow-y-auto p-8">
-        <div class="flex justify-between items-center mb-8">
+        <div class="flex justify-end mb-2"><button id="topHeaderToggle" type="button" onclick="toggleTopHeader()" class="bg-panel px-3 py-1 rounded text-xs">Ocultar cabecera</button></div>         <div id="topHeaderBody">         <div class="flex justify-between items-center mb-8">
             <div>
                 <h1 class="text-2xl font-bold">Sistemas de inversión</h1>
                 <p class="text-gray-400 text-sm">Importa informes de MT5 o registra inversiones manualmente para comparar sistemas.</p>
@@ -153,7 +154,7 @@ body.lasso-active{user-select:none;cursor:crosshair}
                 </button>
             </div>
         </div>
-        <p id="cloudStatus" class="text-sm text-gray-400 mb-4" role="status">Conectando con Firebase…</p>
+        <p id="cloudStatus" class="text-sm text-gray-400 mb-4" role="status">Conectando con Firebase…</p>         </div>
         <section id="strategyManager" class="hidden glass-panel p-4 mb-6"><div class="flex flex-wrap items-center gap-3 mb-3"><h2 class="font-bold mr-auto">Sistemas</h2><button id="managerToggle" type="button" onclick="toggleManager()" class="bg-panel px-3 py-1 rounded">Minimizar</button><select id="systemFilter" onchange="refreshViews()" class="bg-panel p-2 rounded-full"><option value="all">Todos</option><option value="algo">Algorítmicos</option><option value="manual">Discrecionales</option></select><label class="text-sm"><select aria-label="UTC del calendario" title="UTC del calendario" id="calendarUTC" class="bg-panel px-3 py-2 rounded-full" onchange="changeCalendarUTC()"></select></label><button onclick="selectAll(true)" class="bg-panel px-3 py-1 rounded">Todas</button><button onclick="selectAll(false)" class="bg-panel px-3 py-1 rounded">Ninguna</button><button id="toggleHiddenBtn" onclick="toggleHiddenVisible()" class="bg-panel px-3 py-1 rounded">Mostrar ocultos</button><label class="text-sm">Capital <select id="capitalMode" onchange="refreshViews()" class="bg-panel p-2 rounded"><option value="shared">Compartido</option><option value="separate">Independiente</option></select></label><label class="text-sm">Base compartida (USD) <input id="sharedCapital" type="number" min="0.01" step="any" placeholder="Automática" onchange="refreshViews()" class="bg-panel p-2 rounded w-32"></label></div><div id="managerBody"><p id="capitalNote" class="text-xs text-gray-400 mb-3"></p><div class="manager-wrap"><table class="manager-table"><thead><tr><th style="width:66px">Sel.</th><th style="width:42px">Tipo</th><th style="min-width:160px">💻 Sistema</th><th style="min-width:145px">📅 Período</th><th title="Rentabilidad: beneficio neto acumulado sobre capital inicial, sin reinversión.">REN</th><th title="Anual: rentabilidad neta lineal por año transcurrido; no es CAGR.">ANU</th><th title="Acierto: porcentaje de inversiones cerradas con resultado neto positivo.">ACI</th><th title="Racha de pérdidas: máximo número de inversiones negativas consecutivas.">RPE</th><th title="Racha de ganancias: máximo número de inversiones positivas consecutivas.">RGA</th><th title="Disminución: reducción máxima del balance sobre capital inicial, al peso seleccionado. Los puntajes IND/POR/EXA conservan el riesgo original. No incluye equidad flotante.">DIS</th><th title="Factor de beneficio: suma de ganancias netas dividida por la suma absoluta de pérdidas netas.">FBE</th><th title="Factor de recuperación: beneficio neto dividido por la disminución máxima del balance.">FRE</th><th title="Estabilidad: valoración 0–100 de años completos positivos, distribución de ganancias y pérdidas.">EST</th><th title="Robustez: concordancia entre proveedores sobre el período común (0–100).">ROB</th><th title="Correlación: máxima correlación de Pearson de resultados diarios con algoritmos activos precedentes.">COR</th><th title="Individual: calidad histórica propia de 1 a 10; no depende de otros sistemas.">⭐️IND</th><th title="Portafolio: valoración de incorporación secuencial de 1 a 10; incluye correlación cuando aplica. Mínimo propuesto 7.">⭐️POR</th><th title="Exámenes: frecuencia histórica de alcanzar +10% en ventanas de 5 y 10 días hábiles recientes sin tocar límites realizados. Requiere POR ≥ 7 sin asterisco, evidencia live declarada y filtros recientes. No es probabilidad futura.">⭐️EXA</th><th style="width:76px">⚖️ Peso</th><th style="width:75px">📊 Muestreo</th><th style="width:60px">📐 R:R</th><th style="min-width:120px">📝 Notas</th><th aria-label="Ocultar"></th><th aria-label="Eliminar"></th></tr></thead><tbody id="strategyRows"></tbody><tfoot><tr><td colspan="18"></td><td class="weight-total-cell" title="Riesgo total por inversión diaria"><div class="text-[10px] text-gray-400">Total</div><div id="weightTotal" class="font-bold">0.00%</div></td><td colspan="5"></td></tr></tfoot></table></div><details class="text-xs text-gray-400 mt-2"><summary class="cursor-pointer">Criterios mínimos y lectura de EXA</summary><p class="mt-2">POR ≥ 7 sin asterisco; referencia histórica: FBE ≥ 1,10, DIS ≤ 15%, FRE ≥ 3, EST ≥ 65, ROB ≥ 65, COR ≤ 0,50 (si aplica). Son referencias por dimensión, no filtros adicionales del promedio POR. REN, ANU, ACI, RPE y RGA son descriptivos y no alteran IND/POR. EXA exige además, en los últimos 12 meses: REN ≥ 20%, DIS ≤ 10%, FBE ≥ 1,20, FRE ≥ 3, 100 inversiones y 180 días de cobertura. Cuenta live pública declarada en ficha individual; confirmación local cada 90 días. EXA = 10 × promedio de frecuencias de éxito en ventanas de 5 y 10 días, objetivo +10%, pérdida diaria 5%, total 10%, a riesgo original. EXA ≥ 6 es umbral exploratorio, no validado. Ventanas solapadas, balance realizado; no mide equidad ni garantiza aprobar. No se aumenta el riesgo automáticamente.</p><p class="mt-2">IND: calidad propia · POR: incorporación secuencial · EXA: aptitud histórica reciente (no probabilidad futura). * Evidencia pendiente. COR no aplica al primer algoritmo activo. Umbrales EXA: POR ≥ 7 completo; fuente live declarada; 100 inversiones, 180 días, REN reciente ≥ 20%, DIS ≤ 10%, FBE ≥ 1,20, FRE ≥ 3; EXA ≥ 6. ACI y rachas son descriptivas.</p></details></div></section>
         <div id="emptyState" class="glass-panel p-12 text-center flex flex-col items-center justify-center border-dashed border-2 border-panel mb-8">
             <i data-lucide="file-box" class="w-16 h-16 text-gray-500 mb-4"></i>
@@ -620,7 +621,7 @@ async function readReportFile(file) {
                 const bg = heatColor(v,d.initial);
                 const pct = d.initial ? (v / d.initial * 100) : 0;
                 const clickable = year !== undefined && month !== undefined;
-                const kind=!clickable?'cal-neutral':(v>=0?'cal-positive':'cal-negative');const textColor=clickable?heatText(bg):'#f8fafc';const baseBg=clickable?bg:'#4b5563'; return `<td class="cal-cell ${kind} ${clickable?'month-cell yearly-cell':'yearly-cell'}" ${clickable ? `role="button" tabindex="0" data-calendar-year="${year}" data-calendar-month="${month}" onclick="openMonthlyCalendar(${year},${month})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openMonthlyCalendar(${year},${month})}"` : ''} style="background-color:${baseBg};color:${textColor}"><div class="font-bold">${money(v)}</div><div class="pct">${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%</div></td>`;
+                const kind=!clickable?'cal-neutral':(v>=0?'cal-positive':'cal-negative');const textColor=clickable?heatText(bg):(v>=0?'#111827':'#ffffff');const baseBg=clickable?bg:(v>=0?'#d1d5db':'#475569'); return `<td class="cal-cell ${kind} ${clickable?'month-cell yearly-cell':'yearly-cell'}" ${clickable ? `role="button" tabindex="0" data-calendar-year="${year}" data-calendar-month="${month}" onclick="openMonthlyCalendar(${year},${month})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openMonthlyCalendar(${year},${month})}"` : ''} style="background-color:${baseBg};color:${textColor}"><div class="font-bold">${money(v)}</div><div class="pct">${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%</div></td>`;
             };
             const head = `<tr class="text-sm text-gray-300 uppercase"><th class="py-2">Año</th>${meses.map(m => `<th class="py-2">${m}</th>`).join('')}<th>Total</th></tr>`;
             const body = years.map(y => `<tr><th class="px-3 text-white">${y}</th>${by[y].map((v, i) => cell(v, max, y, i)).join('')}${cell(sum(by[y]), max * 4)}</tr>`).join('');
@@ -1548,7 +1549,7 @@ function updateWeightTotal(){
 }
 document.addEventListener('input',e=>{ if(e.target.closest('#strategyRows .weight-field')) updateWeightTotal(); });
 document.addEventListener('change',e=>{ if(e.target.closest('#strategyRows .weight-field')) updateWeightTotal(); });
-function toggleManager(){
+function toggleTopHeader(){     const body=document.getElementById('topHeaderBody');     const col=body.classList.toggle('collapsed');     const btn=document.getElementById('topHeaderToggle');     if(btn) btn.textContent=col?'Mostrar cabecera':'Ocultar cabecera';     try{localStorage.setItem('metricas.topHeaderCollapsed',col?'1':'0')}catch{} } try{     if(localStorage.getItem('metricas.topHeaderCollapsed')==='1'){         document.getElementById('topHeaderBody')?.classList.add('collapsed');         const b=document.getElementById('topHeaderToggle'); if(b) b.textContent='Mostrar cabecera';     } }catch{} function toggleManager(){
     const sec=document.getElementById('strategyManager');
     const col=sec.classList.toggle('collapsed');
     const btn=document.getElementById('managerToggle');
@@ -1625,7 +1626,7 @@ try{
 })();
 (function(){
     const MONTHS={ene:0,feb:1,mar:2,abr:3,may:4,jun:5,jul:6,ago:7,sep:8,oct:9,nov:10,dic:11,enero:0,febrero:1,marzo:2,abril:3,mayo:4,junio:5,julio:6,agosto:7,septiembre:8,setiembre:8,octubre:9,noviembre:10,diciembre:11};
-    let tip,showT,hideT,curCell=null;
+    let tip,showT,hideT,curCell=null,pendingCell=null;
     const ensureTip=()=>{ if(!tip){tip=document.createElement('div');tip.className='cal-tooltip';document.body.appendChild(tip);} return tip; };
     const money=v=>(v>=0?'+':'-')+new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(Math.abs(v));
     const cls=v=>v>=0?'tt-pos':'tt-neg';
@@ -1675,7 +1676,7 @@ try{
     function show(cell,e){
         const ym=ymFromCell(cell); if(!ym) return;
         const insideInd=!!cell.closest('#individualCalendars');
-        const insideCompare=!!cell.closest('#compareGrid');
+        const insideCompare=!!cell.closest('#compareMonthly');
         const MN=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
         let title=`${MN[ym.m]} ${ym.y}`,body;
         if(insideInd){
@@ -1692,7 +1693,7 @@ try{
         t.innerHTML=`<div class="tt-title">${escapeHtml(title)}</div>${body}`;
         t.classList.add('show'); position(e);
     }
-    function hide(){ if(hideT)clearTimeout(hideT); hideT=setTimeout(()=>{ensureTip().classList.remove('show');curCell=null;},80); }
+    function hide(){ if(hideT)clearTimeout(hideT); if(showT)clearTimeout(showT); showT=null; pendingCell=null; hideT=setTimeout(()=>{ensureTip().classList.remove('show');curCell=null;},80); }
     document.addEventListener('mouseover',e=>{
         const cell=pickCell(e.target); if(!cell) return;
         if(!cell.dataset.calendarYear){
@@ -1700,12 +1701,12 @@ try{
             if(ym){cell.dataset.calendarYear=ym.y;cell.dataset.calendarMonth=ym.m;}
         }
         if(cell.title) cell.removeAttribute('title');
-        if(cell===curCell) return;
+        if(cell===curCell && !showT) return;
         if(hideT)clearTimeout(hideT);
         if(showT)clearTimeout(showT);
         showT=setTimeout(()=>{curCell=cell;show(cell,e);},140);
     });
-    document.addEventListener('mousemove',e=>{ if(curCell) position(e); });
+    document.addEventListener('mousemove',e=>{ if(curCell||pendingCell) position(e); });
     document.addEventListener('mouseout',e=>{
         const cell=pickCell(e.target);
         if(cell && curCell===cell && !cell.contains(e.relatedTarget)){ if(showT)clearTimeout(showT); hide(); }
