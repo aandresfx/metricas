@@ -1530,5 +1530,188 @@ window.cloudRemove=d=>run(async()=>{if(!ready||!auth.currentUser)return;const ui
 controls();
 
 </script>
-</body>
+<script>
+function updateWeightTotal(){
+    const el=document.getElementById('weightTotal'); if(!el) return;
+    let total=0,count=0;
+    document.querySelectorAll('#strategyRows tr').forEach(tr=>{
+        const cb=tr.querySelector('input[type=checkbox]');
+        if(!cb||!cb.checked) return;
+        const inp=tr.querySelector('.weight-field input');
+        if(!inp) return;
+        const raw=String(inp.value).trim().replace(/%$/,'').trim().replace(',','.');
+        const v=Number(raw);
+        if(Number.isFinite(v)&&v>=0){ total+=v; count++; }
+    });
+    el.textContent=total.toFixed(2)+'%';
+    el.title=count+' sistema(s) activo(s) · suma de pesos';
+}
+document.addEventListener('input',e=>{ if(e.target.closest('#strategyRows .weight-field')) updateWeightTotal(); });
+document.addEventListener('change',e=>{ if(e.target.closest('#strategyRows .weight-field')) updateWeightTotal(); });
+function toggleManager(){
+    const sec=document.getElementById('strategyManager');
+    const col=sec.classList.toggle('collapsed');
+    const btn=document.getElementById('managerToggle');
+    if(btn) btn.textContent=col?'Ampliar':'Minimizar';
+    try{localStorage.setItem('metricas.managerCollapsed',col?'1':'0')}catch{}
+}
+try{
+    if(localStorage.getItem('metricas.managerCollapsed')==='1'){
+        document.getElementById('strategyManager')?.classList.add('collapsed');
+        const b=document.getElementById('managerToggle'); if(b) b.textContent='Ampliar';
+    }
+}catch{}
+(function(){
+    const sec=document.getElementById('strategyManager');
+    if(!sec) return;
+    const isControl=t=>t.closest('input,button,select,a,label,textarea,.drag-handle,.system-color,.weight-field,.rr-option,.mini-action');
+    let start=null,active=false,overlay=null,initial=null,suppressClick=false;
+    sec.addEventListener('pointerdown',e=>{
+        if(e.button!==0||isControl(e.target)) return;
+        start={x:e.clientX,y:e.clientY};
+        initial=new Map();
+        document.querySelectorAll('#strategyRows tr input[type=checkbox]').forEach(cb=>initial.set(cb,cb.checked));
+    });
+    window.addEventListener('pointermove',e=>{
+        if(!start) return;
+        if(!active && Math.hypot(e.clientX-start.x,e.clientY-start.y)<6) return;
+        if(!active){
+            active=true;
+            overlay=document.createElement('div');
+            overlay.className='lasso-overlay';
+            document.body.appendChild(overlay);
+            document.body.classList.add('lasso-active');
+        }
+        const x=Math.min(start.x,e.clientX),y=Math.min(start.y,e.clientY);
+        const w=Math.abs(e.clientX-start.x),h=Math.abs(e.clientY-start.y);
+        overlay.style.cssText=`left:${x}px;top:${y}px;width:${w}px;height:${h}px;`;
+        document.querySelectorAll('#strategyRows tr').forEach(tr=>{
+            const r=tr.getBoundingClientRect();
+            const hit=!(r.right<x||r.left>x+w||r.bottom<y||r.top>y+h);
+            const cb=tr.querySelector('input[type=checkbox]');
+            if(!cb) return;
+            cb.checked = hit ? true : initial.get(cb);
+        });
+    });
+    window.addEventListener('pointerup',()=>{
+        if(!start) return;
+        if(active){
+            overlay?.remove(); overlay=null;
+            document.body.classList.remove('lasso-active');
+            let changed=false;
+            document.querySelectorAll('#strategyRows tr').forEach(tr=>{
+                const i=Number(tr.dataset.systemIndex);
+                const cb=tr.querySelector('input[type=checkbox]');
+                if(!cb||!Number.isFinite(i)||!loadedData[i]) return;
+                const prev=initial?.get(cb);
+                if(prev!==cb.checked){ loadedData[i].selected=cb.checked; changed=true; }
+            });
+            if(changed) refreshViews();
+            suppressClick=true; setTimeout(()=>suppressClick=false,80);
+        }
+        start=null; active=false; initial=null;
+    });
+    document.getElementById('strategyRows')?.addEventListener('click',e=>{
+        if(suppressClick) return;
+        const tr=e.target.closest('tr'); if(!tr) return;
+        if(isControl(e.target)) return;
+        const i=Number(tr.dataset.systemIndex);
+        const cb=tr.querySelector('input[type=checkbox]');
+        if(!cb||!Number.isFinite(i)||!loadedData[i]) return;
+        loadedData[i].selected=!cb.checked;
+        cb.checked=!cb.checked;
+        refreshViews();
+    },true);
+})();
+(function(){
+    const MONTHS={ene:0,feb:1,mar:2,abr:3,may:4,jun:5,jul:6,ago:7,sep:8,oct:9,nov:10,dic:11,enero:0,febrero:1,marzo:2,abril:3,mayo:4,junio:5,julio:6,agosto:7,septiembre:8,setiembre:8,octubre:9,noviembre:10,diciembre:11};
+    let tip,showT,hideT,curCell=null;
+    const ensureTip=()=>{ if(!tip){tip=document.createElement('div');tip.className='cal-tooltip';document.body.appendChild(tip);} return tip; };
+    const money=v=>(v>=0?'+':'-')+new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(Math.abs(v));
+    const cls=v=>v>=0?'tt-pos':'tt-neg';
+    const pickCell=t=>t.closest('.month-cell')||t.closest('[data-calendar-year]');
+    function ymFromCell(cell){
+        let y=+cell.dataset.calendarYear,m=+cell.dataset.calendarMonth;
+        if(y && Number.isFinite(m)) return {y,m};
+        const mm=(cell.getAttribute('title')||'').match(/de\s+([A-Za-zÁÉÍÓÚáéíóú]+)\s+(\d{4})/);
+        if(mm){const k=mm[1].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');if(k in MONTHS) return {y:+mm[2],m:MONTHS[k]};}
+        return null;
+    }
+    function buildAggregate(ym, systems){
+        const rows=systems.map(d=>{
+            let s=0,n=0;
+            for(const tr of d.trades){const mt=String(tr.closeTime||'').match(/^(\d{4})\.(\d{2})/);
+                if(mt && +mt[1]===ym.y && (+mt[2]-1)===ym.m){s+=Number(tr.net)||0;n++;}}
+            return {name:nameOf(d),color:systemColor(d),s,n};
+        }).filter(r=>r.n>0);
+        if(!rows.length) return '<div class="tt-empty">Sin inversiones este mes</div>';
+        rows.sort((a,b)=>b.s-a.s);
+        return rows.map(r=>`<div class="tt-row"><span class="tt-dot" style="background:${r.color}"></span><span class="tt-name">${escapeHtml(r.name)}</span><span class="tt-val ${cls(r.s)}">${money(r.s)}</span></div>`).join('');
+    }
+    function buildIndividual(ym,raw){
+        const view = raw.manual ? ratioView(raw,activeRatio(raw)) : effectiveReport(raw);
+        const rows=[];
+        for(const tr of view.trades){const mt=String(tr.closeTime||'').match(/^(\d{4})\.(\d{2})/);
+            if(mt && +mt[1]===ym.y && (+mt[2]-1)===ym.m) rows.push(tr);}
+        rows.sort((a,b)=>String(a.closeTime).localeCompare(String(b.closeTime)));
+        if(!rows.length) return '<div class="tt-empty">Sin inversiones este mes</div>';
+        return rows.map(tr=>{
+            const time=(tr.dateOnly?manualDisplay(tr):adjustedTime(tr.closeTime,raw)).slice(0,16);
+            const net=Number(tr.net)||0;
+            return `<div class="tt-row"><span class="tt-name">${escapeHtml(time)} · ${escapeHtml(directionLabel(tr.direction))}</span><span class="tt-val ${cls(net)}">${money(net)}</span></div>`;
+        }).join('');
+    }
+    function getCompareSystems(){
+        const ids=new Set([...M('compareSystems').querySelectorAll('input[type=checkbox]:checked')].map(x=>x.value));
+        return loadedData.filter(d=>ids.has(d.id)&&(!d.hidden||M('compareShowHidden').checked)).map(d=>weightedView({...d,weightPct:compareWeight(d)*100}));
+    }
+    function position(e){
+        const t=ensureTip(),pad=12,r=t.getBoundingClientRect();
+        let x=e.clientX+pad,y=e.clientY+pad;
+        if(x+r.width>window.innerWidth-pad) x=e.clientX-r.width-pad;
+        if(y+r.height>window.innerHeight-pad) y=e.clientY-r.height-pad;
+        t.style.left=Math.max(pad,x)+'px'; t.style.top=Math.max(pad,y)+'px';
+    }
+    function show(cell,e){
+        const ym=ymFromCell(cell); if(!ym) return;
+        const insideInd=!!cell.closest('#individualCalendars');
+        const insideCompare=!!cell.closest('#compareGrid');
+        const MN=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+        let title=`${MN[ym.m]} ${ym.y}`,body;
+        if(insideInd){
+            let raw=null;
+            const sid=cell.dataset.systemId||cell.closest('[data-system-id]')?.dataset.systemId;
+            if(sid!=null) raw=loadedData.find(d=>String(d.id)===String(sid));
+            body = raw ? buildIndividual(ym,raw) : buildAggregate(ym, selected());
+            if(raw) title=`${nameOf(raw)} · ${title}`;
+        } else {
+            const systems = insideCompare ? getCompareSystems() : selected();
+            body=buildAggregate(ym, systems);
+        }
+        const t=ensureTip();
+        t.innerHTML=`<div class="tt-title">${escapeHtml(title)}</div>${body}`;
+        t.classList.add('show'); position(e);
+    }
+    function hide(){ if(hideT)clearTimeout(hideT); hideT=setTimeout(()=>{ensureTip().classList.remove('show');curCell=null;},80); }
+    document.addEventListener('mouseover',e=>{
+        const cell=pickCell(e.target); if(!cell) return;
+        if(!cell.dataset.calendarYear){
+            const ym=ymFromCell(cell);
+            if(ym){cell.dataset.calendarYear=ym.y;cell.dataset.calendarMonth=ym.m;}
+        }
+        if(cell.title) cell.removeAttribute('title');
+        if(cell===curCell) return;
+        if(hideT)clearTimeout(hideT);
+        if(showT)clearTimeout(showT);
+        showT=setTimeout(()=>{curCell=cell;show(cell,e);},140);
+    });
+    document.addEventListener('mousemove',e=>{ if(curCell) position(e); });
+    document.addEventListener('mouseout',e=>{
+        const cell=pickCell(e.target);
+        if(cell && curCell===cell && !cell.contains(e.relatedTarget)){ if(showT)clearTimeout(showT); hide(); }
+    });
+    document.addEventListener('scroll',()=>{ if(curCell){if(showT)clearTimeout(showT);hide();} },true);
+    document.addEventListener('click',()=>{ if(showT)clearTimeout(showT); hide(); },true);
+})();
+</script></body>
 </html>
