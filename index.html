@@ -1693,7 +1693,7 @@ try{
         t.innerHTML=`<div class="tt-title">${escapeHtml(title)}</div>${body}`;
         t.classList.add('show'); position(e);
     }
-    function hide(){ if(hideT)clearTimeout(hideT); if(showT)clearTimeout(showT); showT=null; pendingCell=null; hideT=setTimeout(()=>{ensureTip().classList.remove('show');curCell=null;},80); }
+    function hide(){ if(hideT)clearTimeout(hideT); if(showT)clearTimeout(showT); showT=null; pendingCell=null; hideT=setTimeout(()=>{ensureTip().classList.remove('show');curCell=null;},50); }
     document.addEventListener('mouseover',e=>{
         const cell=pickCell(e.target); if(!cell) return;
         if(!cell.dataset.calendarYear){
@@ -1704,7 +1704,7 @@ try{
         if(cell===curCell && !showT) return;
         if(hideT)clearTimeout(hideT);
         if(showT)clearTimeout(showT);
-        showT=setTimeout(()=>{curCell=cell;show(cell,e);},140);
+        showT=setTimeout(()=>{curCell=cell;show(cell,e);},250);
     });
     document.addEventListener('mousemove',e=>{const el=document.elementFromPoint(e.clientX,e.clientY),over=el?pickCell(el):null;if(curCell){if(over!==curCell){hide();return;}position(e);}if(pendingCell&&over!==pendingCell){if(showT)clearTimeout(showT);showT=null;pendingCell=null;}});
     document.addEventListener('mouseout',e=>{
