@@ -1706,7 +1706,7 @@ try{
         if(showT)clearTimeout(showT);
         showT=setTimeout(()=>{curCell=cell;show(cell,e);},140);
     });
-    document.addEventListener('mousemove',e=>{ if(curCell||pendingCell) position(e); });
+    document.addEventListener('mousemove',e=>{const el=document.elementFromPoint(e.clientX,e.clientY),over=el?pickCell(el):null;if(curCell){if(over!==curCell){hide();return;}position(e);}if(pendingCell&&over!==pendingCell){if(showT)clearTimeout(showT);showT=null;pendingCell=null;}});
     document.addEventListener('mouseout',e=>{
         const cell=pickCell(e.target);
         if(cell && curCell===cell && !cell.contains(e.relatedTarget)){ if(showT)clearTimeout(showT); hide(); }
