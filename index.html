@@ -1385,7 +1385,7 @@ async function readReportFile(file) {
         function systemPeriod(d){let first='',last='';for(const t of d.trades||[]){const a=t.openTime||t.closeTime,b=t.closeTime||a;if(dated(a)&&(!first||a<first))first=a;if(dated(b)&&(!last||b>last))last=b;}const fmt=x=>{const [y,m,day]=x.slice(0,10).split('.');return `${+day} ${['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][+m-1]} ${y}`;};return first&&last?`${fmt(first)} – ${fmt(last)}`:'—';}
         function heatColor(value,base){const p=Math.abs(value)/(base>0?base:100000)*100;const stops = [
     [0, [248,241,186]],
-    [.5, value<0 ? [246,192,183] : [197,229,183]],
+    [.5, value<0 ? [246,192,183] : [192,229,191]],
     [2, value<0 ? [239,134,140] : [105,203,162]],
     [5, value<0 ? [224,77,99] : [33,164,130]],
     [12, value<0 ? [153,33,62] : [9,105,87]],
