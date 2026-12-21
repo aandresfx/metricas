@@ -97,7 +97,7 @@ body.lasso-active{user-select:none;cursor:crosshair}
 #monthlyTable,#compareMonthly,#individualCalendars table{border-spacing:4px !important}
 .cal-cell{border-radius:6px;padding:8px 6px;background-image:linear-gradient(180deg,rgba(255,255,255,.10),rgba(0,0,0,.30));box-shadow:inset 0 1px 2px rgba(255,255,255,.12),inset 0 -2px 5px rgba(0,0,0,.22);border:1px solid transparent;transition:transform .15s ease,filter .15s ease,box-shadow .15s ease;will-change:transform}
 .cal-cell.cal-positive{border-color:transparent;box-shadow:inset 0 1px 2px rgba(255,255,255,.12),inset 0 -2px 5px rgba(0,0,0,.22),0 0 9px rgba(20,184,166,.45)}
-.cal-cell.cal-negative{border-color:transparent;box-shadow:inset 0 1px 2px rgba(255,255,255,.12),inset 0 -2px 5px rgba(0,0,0,.22),0 0 9px rgba(239,78,58,.45)}
+.cal-cell.cal-negative{border-color:transparent;box-shadow:inset 0 1px 2px rgba(255,255,255,.12),inset 0 -2px 5px rgba(0,0,0,.22),0 0 9px rgba(239,62,85,.45)}
 .cal-cell.cal-neutral{border-color:rgba(148,163,184,.40)}
 .cal-cell.cal-empty{background:transparent;box-shadow:none;border-color:transparent;color:#64748b}
 .cal-cell.month-cell:hover{transform:none;filter:brightness(1.14)}
@@ -132,6 +132,8 @@ body.lasso-active{user-select:none;cursor:crosshair}
 .manager-table :is(th,td):nth-child(5),.manager-table :is(th,td):nth-child(10),.manager-table :is(th,td):nth-child(19){border-left:1px solid var(--surface-border)}
 .cal-tooltip{max-height:calc(100vh - 24px);overflow:hidden;pointer-events:none!important;transition:none!important}
 #equityChart,#sdEquity{image-rendering:auto}
+
+.algo-card{display:flex;flex-direction:column;gap:18px;min-width:0}.algo-card.hidden{display:none}.algo-number{font-variant-numeric:tabular-nums;color:#a7b0bc;margin-right:4px}.algo-summary{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}.algo-summary.hidden,.algo-graphs.hidden{display:none}.algo-controls{margin:0}.algo-controls input[data-algo-input="capital"]{width:126px}.algo-controls input[data-algo-input="risk"]{width:76px}.algo-card .sd-kpi strong{display:block;overflow-wrap:anywhere}.algo-card .sd-kpi small{font-size:12px}.algo-card table{min-width:820px}.algo-card th{padding:6px}.algo-card [data-algo-status]:empty{display:none}.algo-card .sd-equity{height:clamp(280px,34vw,430px)}@media(max-width:900px){.algo-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style></head>
 <body class="flex h-screen overflow-hidden">
     <aside class="w-64 bg-dark border-r border-panel flex flex-col">
@@ -141,6 +143,7 @@ body.lasso-active{user-select:none;cursor:crosshair}
         </div>
         <button id="navToggle" aria-label="Minimizar o ampliar menú" title="Minimizar o ampliar menú" onclick="toggleNav()">«</button><div class="theme-picker" aria-label="Tema local"><button type="button" title="Gris oscuro" aria-label="Gris oscuro" data-theme-choice="blue" style="background:#373737" onclick="setPalette('blue')"></button><button type="button" title="Verde petróleo" aria-label="Verde petróleo" data-theme-choice="teal" style="background:#206064" onclick="setPalette('teal')"></button><button type="button" title="Lavanda" aria-label="Lavanda" data-theme-choice="lavender" style="background:#776498" onclick="setPalette('lavender')"></button><button type="button" title="Rojo" aria-label="Rojo" data-theme-choice="red" style="background:#492027" onclick="setPalette('red')"></button><button type="button" title="Azul" aria-label="Azul" data-theme-choice="navy" style="background:#1a3454" onclick="setPalette('navy')"></button><button type="button" title="Naranja" aria-label="Naranja" data-theme-choice="orange" style="background:#503216" onclick="setPalette('orange')"></button><button type="button" title="Amarillo" aria-label="Amarillo" data-theme-choice="yellow" style="background:#514610" onclick="setPalette('yellow')"></button><button type="button" title="Gris claro" aria-label="Gris claro" data-theme-choice="light" style="background:#dce3e9" onclick="setPalette('light')"></button><button type="button" title="Lila claro" aria-label="Lila claro" data-theme-choice="lilac" style="background:#c7b4e7" onclick="setPalette('lilac')"></button></div><nav class="flex-1 px-4 space-y-2">
             <a href="#" data-view="dashboard" onclick="showView('dashboard');return false;" class="nav-link flex items-center gap-3 px-3 py-2 rounded-lg"><i data-lucide="home" class="w-5 h-5"></i><span class="nav-label">Panel</span></a>
+            <a href="#" data-view="algorithms" onclick="showView('algorithms');return false;" class="nav-link flex items-center gap-3 px-3 py-2 rounded-lg"><i data-lucide="bot" class="w-5 h-5"></i><span class="nav-label">Algoritmos</span></a>
             <a href="#" data-view="trades" onclick="showView('trades');return false;" class="nav-link flex items-center gap-3 px-3 py-2 rounded-lg"><i data-lucide="list" class="w-5 h-5"></i><span class="nav-label">Inversiones</span></a>
             <a href="#" data-view="correlation" onclick="showView('correlation');return false;" class="nav-link flex items-center gap-3 px-3 py-2 rounded-lg"><i data-lucide="grid-3x3" class="w-5 h-5"></i><span class="nav-label">Correlación</span></a>
             <a href="#" data-view="exams" onclick="showView('exams');return false;" class="nav-link flex items-center gap-3 px-3 py-2 rounded-lg"><i data-lucide="clipboard-check" class="w-5 h-5"></i><span class="nav-label">Exámenes</span></a>
@@ -219,6 +222,11 @@ body.lasso-active{user-select:none;cursor:crosshair}
             </div>
             <div id="individualCalendars" class="space-y-5"></div>
             <details class="glass-panel p-5"><summary class="cursor-pointer font-semibold">Comparación de cierres R:R</summary><div class="overflow-x-auto" id="ratioComparison"></div></details>
+        </div>
+        <div id="view-algorithms" class="hidden space-y-5">
+            <header><h2 class="text-xl font-bold">Algoritmos</h2><p class="text-sm text-gray-400 mt-1">Simulación individual con riesgo fijo: 1% representa el riesgo original del informe. Resultados realizados; el calendario y los extremos se calculan por cierre de inversión. No modifica el portafolio.</p></header>
+            <p id="algoEmpty" class="glass-panel p-5 hidden">No hay algoritmos visibles en el listado de sistemas.</p>
+            <div id="algoList" class="space-y-6"></div>
         </div>
         <div id="view-trades" class="hidden">
             <div class="flex justify-between items-center mb-4">
@@ -376,7 +384,7 @@ body.lasso-active{user-select:none;cursor:crosshair}
             const dt = new Date(Date.UTC(+m[1], +m[2]-1, +m[3], +(m[4]||0) + (data?.timeOffset || 0), +(m[5]||0), +(m[6]||0)));
             return dt.toISOString().slice(0,19).replace('T',' ').replace(/-/g,'.');
         }
-        const VIEWS = { dashboard: 'dashboard', trades: 'view-trades', correlation: 'view-correlation', projection: 'view-projection', exams:'view-exams' };
+        const VIEWS = { dashboard: 'dashboard', algorithms:'view-algorithms', trades: 'view-trades', correlation: 'view-correlation', projection: 'view-projection', exams:'view-exams' };
         const colors = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6'];
         const systemColor = d => /^#[0-9a-f]{6}$/i.test(d.color||'') ? d.color : colors[0];
         const formatCurrency = (val) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(val);
@@ -557,7 +565,10 @@ async function readReportFile(file) {
 
         function showView(v) {
             currentView = v;
-            const has = selected().length > 0;
+            const catalog=v==='algorithms';
+            const has = catalog || selected().length > 0;
+            M('strategyManager').classList.toggle('hidden',catalog||!loadedData.length);
+            if(!catalog)clearAlgoCatalog();
             document.getElementById('emptyState').classList.toggle('hidden', has);
             Object.entries(VIEWS).forEach(([k, id]) => document.getElementById(id).classList.toggle('hidden', !has || k !== v));
 
@@ -566,6 +577,7 @@ async function readReportFile(file) {
                 a.classList.toggle('bg-panel', on); a.classList.toggle('text-accent', on);
                 a.classList.toggle('text-gray-400', !on); a.classList.toggle('hover:text-white', !on);
             });
+            if (catalog) renderAlgoCatalog();
             if (has && v === 'correlation') renderCorrelation();
             if (has && v === 'projection') refreshMCControls();
             if (has && v === 'exams') renderExamSystems();
@@ -805,7 +817,7 @@ async function readReportFile(file) {
         const curveAreaPlugin={
             id:'metricasCurveArea',
             beforeDatasetsDraw(chart){
-                const index=chart.canvas.id==='sdEquity'?0:chart.$areaDataset;
+                const index=(chart.canvas.id==='sdEquity'||chart.canvas.dataset.algoChart==='equity')?0:chart.$areaDataset;
                 if(!Number.isInteger(index)||!chart.isDatasetVisible(index))return;
                 const ds=chart.data.datasets[index],meta=chart.getDatasetMeta(index),pts=meta.data;
                 if(!ds||pts.length<2||typeof meta.dataset?.path!=='function')return;
@@ -821,7 +833,7 @@ async function readReportFile(file) {
                 ctx.fillStyle=col;ctx.globalAlpha=.095;ctx.fill();ctx.restore();
             },
             afterEvent(chart,args){
-                if(chart.canvas.id==='sdEquity')return;
+                if((chart.canvas.id==='sdEquity'||chart.canvas.dataset.algoChart==='equity'))return;
                 const e=args.event,a=chart.chartArea;let index=null,best=11;
                 if(e.type!=='mouseout'&&a&&e.x>=a.left&&e.x<=a.right&&e.y>=a.top&&e.y<=a.bottom){
                     chart.data.datasets.forEach((ds,i)=>{
@@ -1049,7 +1061,7 @@ async function readReportFile(file) {
             const hiddenCount=loadedData.filter(d=>d.hidden).length;
             const toggleBtn=document.getElementById('toggleHiddenBtn');
             if(toggleBtn)toggleBtn.textContent=`${hiddenVisible()?'Ocultar':'Mostrar'} ocultos${hiddenCount?` (${hiddenCount})`:''}`;
-            document.getElementById('strategyRows').innerHTML=loadedData.map((d,i)=>!systemVisible(d)?"":`<tr data-system-index="${i}" class="${d.hidden?'hidden-row':''}"><td><div class="flex items-center gap-2"><span class="drag-handle" draggable="true" ondragstart="startSystemDrag(event,${i})" title="Arrastrar para ordenar">⠿</span><input type="checkbox" aria-label="Seleccionar sistema" ${d.selected!==false?'checked':''} onchange="toggleStrategy(${i},this.checked)"><input type="color" class="system-color" value="${systemColor(d)}" title="Color de la línea" aria-label="Color de ${escapeHtml(nameOf(d))}" onchange="editStrategy(${i},'color',this.value)"><span class="system-ordinal" title="Posición en el orden de sistemas">${loadedData.slice(0,i+1).filter(systemVisible).length}</span></div></td><td><span class="type-pill" title="${d.manual?'Discrecional':'Algorítmico'}">${d.manual?'👤':'🤖'}</span></td><td><div class="manager-name-row"><button type="button" class="manager-input system-name-link" title="Ver estadísticas individuales" onclick="openSystemDetail(${i})">${escapeHtml(nameOf(d))}</button><button type="button" class="mini-action" title="Editar nombre" aria-label="Editar nombre" onclick="renameSystemDetail(${i})">✎</button>${d.manual?`<button class="text-blue-300 text-xs" onclick="openManual(${i})" title="Añadir inversión" aria-label="Añadir inversión">＋</button>`:""}</div></td><td><span class="period-pill">📅 ${systemPeriod(effectiveReport(d))}</span></td>${ratingCells(d,i)}<td><div class="weight-field"><input aria-label="Peso en porcentaje" type="text" inputmode="decimal" class="manager-input" value="${weightFactor(d)}%" onchange="editStrategy(${i},'weightPct',this.value)"></div></td><td><div class="mini-badge">${(effectiveReport(d).trades||[]).length}</div></td><td>${d.manual ? `<select class="manager-select" onchange="setRatio(${i},this.value)">${(ratioKeys(d).length?ratioKeys(d):[1]).map(r=>`<option value="${r}" ${r===activeRatio(d)?'selected':''}>1:${r}</option>`).join('')}</select>` : `<span class="compact-stat">—</span>`}</td><td><input aria-label="Notas" class="manager-input manager-note" value="${escapeHtml(d.notes||'')}" placeholder="Notas" onchange="editStrategy(${i},'notes',this.value)"></td><td><button class="mini-action" onclick="toggleHidden(${i})" title="${d.hidden?'Mostrar':'Ocultar'}" aria-label="${d.hidden?'Mostrar':'Ocultar'}">${d.hidden?'🙈':'👁️'}</button></td><td><button class="mini-action text-red-300" onclick="removeStrategy(${i})" title="Eliminar" aria-label="Eliminar">🗑️</button></td></tr>`).join('');
+            document.getElementById('strategyRows').innerHTML=loadedData.map((d,i)=>!systemVisible(d)?"":`<tr data-system-index="${i}" class="${d.hidden?'hidden-row':''}"><td><div class="flex items-center gap-2"><span class="drag-handle" draggable="true" ondragstart="startSystemDrag(event,${i})" title="Arrastrar para ordenar">⠿</span><input type="checkbox" aria-label="Seleccionar sistema" ${d.selected!==false?'checked':''} onchange="toggleStrategy(${i},this.checked)"><input type="color" class="system-color" value="${systemColor(d)}" title="Color de la línea" aria-label="Color de ${escapeHtml(nameOf(d))}" onchange="editStrategy(${i},'color',this.value)"><span class="system-ordinal" title="Posición en el orden de sistemas">${loadedData.filter(systemVisible).indexOf(d)+1}</span></div></td><td><span class="type-pill" title="${d.manual?'Discrecional':'Algorítmico'}">${d.manual?'👤':'🤖'}</span></td><td><div class="manager-name-row"><button type="button" class="manager-input system-name-link" title="Ver estadísticas individuales" onclick="openSystemDetail(${i})">${escapeHtml(nameOf(d))}</button><button type="button" class="mini-action" title="Editar nombre" aria-label="Editar nombre" onclick="renameSystemDetail(${i})">✎</button>${d.manual?`<button class="text-blue-300 text-xs" onclick="openManual(${i})" title="Añadir inversión" aria-label="Añadir inversión">＋</button>`:""}</div></td><td><span class="period-pill">📅 ${systemPeriod(effectiveReport(d))}</span></td>${ratingCells(d,i)}<td><div class="weight-field"><input aria-label="Peso en porcentaje" type="text" inputmode="decimal" class="manager-input" value="${weightFactor(d)}%" onchange="editStrategy(${i},'weightPct',this.value)"></div></td><td><div class="mini-badge">${(effectiveReport(d).trades||[]).length}</div></td><td>${d.manual ? `<select class="manager-select" onchange="setRatio(${i},this.value)">${(ratioKeys(d).length?ratioKeys(d):[1]).map(r=>`<option value="${r}" ${r===activeRatio(d)?'selected':''}>1:${r}</option>`).join('')}</select>` : `<span class="compact-stat">—</span>`}</td><td><input aria-label="Notas" class="manager-input manager-note" value="${escapeHtml(d.notes||'')}" placeholder="Notas" onchange="editStrategy(${i},'notes',this.value)"></td><td><button class="mini-action" onclick="toggleHidden(${i})" title="${d.hidden?'Mostrar':'Ocultar'}" aria-label="${d.hidden?'Mostrar':'Ocultar'}">${d.hidden?'🙈':'👁️'}</button></td><td><button class="mini-action text-red-300" onclick="removeStrategy(${i})" title="Eliminar" aria-label="Eliminar">🗑️</button></td></tr>`).join('');
             const ds=selected(),base=capitalBase(ds),mode=document.getElementById('capitalMode').value;
             document.getElementById('capitalNote').textContent=`${ds.length} seleccionados · Base: ${formatCurrency(base)} · ${mode==='shared'?'Capital compartido: base manual o depósito del primer sistema seleccionado.':'Capital independiente: suma de depósitos.'}`;
         }
@@ -1325,6 +1337,107 @@ async function readReportFile(file) {
         function systemVisible(d){if(d.hidden&&!hiddenVisible())return false;const f=document.getElementById('systemFilter')?.value||'all';return f==='all'||(f==='manual')===!!d.manual;}
         function sortSystems(rows){let order=[];try{order=JSON.parse(localStorage.getItem('metricas-order-'+(window.manualUid?.()||''))||'[]');}catch{} const rank=new Map(order.map((id,i)=>[id,i]));return [...rows].sort((a,b)=>(rank.get(a.id)??1e9)-(rank.get(b.id)??1e9));}
 
+        // Fichas de consulta: simulación local, sin modificar pesos ni selección del portafolio.
+        const algoSettings=new Map(),algoCards=new Map();
+        let algoObserver=null;
+        const algoKey=d=>(window.manualUid?.()||'')+':'+d.id;
+        const algoSources=()=>loadedData.filter(d=>!d.manual&&systemVisible(d));
+        function algoPrefs(raw){
+            const key=algoKey(raw),d=effectiveReport(raw);
+            if(!algoSettings.has(key))algoSettings.set(key,{capital:Number(d.initial)>0?Number(d.initial):100000,risk:1,unit:'USD'});
+            return algoSettings.get(key);
+        }
+        function algoSimulate(raw,p=algoPrefs(raw)){
+            const original=effectiveReport(raw),base=Number(p.capital),risk=Number(p.risk);
+            if(!(original.initial>0)||!(base>0)||!Number.isFinite(base)||!Number.isFinite(risk)||risk<0)return null;
+            const f=base/original.initial*risk;
+            if(!Number.isFinite(f))return null;
+            const scale=(xs,keys)=>xs.map(t=>{const out={...t};for(const k of keys)if(typeof out[k]==='number')out[k]*=f;return out;});
+            return {...original,initial:base,trades:scale(original.trades||[],['net','profit','commission','swap']),deals:scale(original.deals||[],['profit','rawProfit','commission','swap']),netProfit:original.netProfit*f,maxDrawdown:original.maxDrawdown*f};
+        }
+        function algoAggregates(d){
+            const daily=new Map(),monthly=new Map(),yearly=new Map(),weekday=Array(7).fill(0),monthOfYear=Array(12).fill(0);
+            const add=(map,k,v)=>map.set(k,(map.get(k)||0)+v);
+            for(const t of d.trades){
+                const m=String(t.closeTime||'').match(/^(\d{4})\.(\d{2})\.(\d{2})/);if(!m)continue;
+                const [,y,mo,day]=m,v=Number(t.net)||0,dt=new Date(Date.UTC(+y,+mo-1,+day));
+                add(daily,y+'.'+mo+'.'+day,v);add(monthly,y+'.'+mo,v);add(yearly,y,v);
+                weekday[(dt.getUTCDay()+6)%7]+=v;monthOfYear[+mo-1]+=v;
+            }
+            const c=coverage(d),stamp=x=>Date.parse(String(x||'').replace(/\./g,'-')+'T00:00:00Z');
+            const days=Math.floor((stamp(c.last)-stamp(c.first))/86400000)+1;
+            return {daily,monthly,yearly,weekday,monthOfYear,days:Number.isFinite(days)&&days>0?days:daily.size};
+        }
+        function algoDestroyCharts(card){for(const c of card.charts)c.destroy();card.charts=[];}
+        function clearAlgoCatalog(){
+            algoObserver?.disconnect();algoObserver=null;
+            for(const card of algoCards.values())algoDestroyCharts(card);
+            algoCards.clear();M('algoList').replaceChildren();
+        }
+        function renderAlgoCatalog(){
+            clearAlgoCatalog();
+            const root=M('algoList'),sources=algoSources(),visible=loadedData.filter(systemVisible);
+            M('algoEmpty').classList.toggle('hidden',sources.length>0);
+            if(typeof IntersectionObserver==='function')algoObserver=new IntersectionObserver(entries=>{
+                for(const e of entries){const card=algoCards.get(e.target.dataset.algoKey);if(!card)continue;
+                    if(e.isIntersecting){if(!card.charts.length)drawAlgoCharts(card);}
+                    else algoDestroyCharts(card);
+                }
+            },{root:document.querySelector('main'),rootMargin:'650px 0px'});
+            for(const raw of sources){
+                const p=algoPrefs(raw),key=algoKey(raw),el=document.createElement('article');
+                el.className='glass-panel algo-card p-5';el.dataset.algoKey=key;
+                el.innerHTML=`<header class="flex flex-wrap items-center justify-between gap-3"><div><h2 class="text-xl font-bold"><span class="algo-number">${visible.indexOf(raw)+1}</span> <span style="color:${systemColor(raw)}">●</span> ${escapeHtml(nameOf(raw))}</h2><p class="text-sm text-gray-400 mt-1">${escapeHtml(systemPeriod(effectiveReport(raw)))}</p></div><div class="sd-controls algo-controls"><label>Capital <input data-algo-input="capital" type="number" inputmode="decimal" min="0.01" step="any" value="${p.capital}"></label><label>Riesgo <input data-algo-input="risk" type="number" inputmode="decimal" min="0" step="any" value="${p.risk}"> %</label><label>Unidad <select data-algo-input="unit"><option value="USD">USD</option><option value="%">%</option></select></label></div></header><div data-algo-status class="text-sm text-danger" role="status"></div><div data-algo-summary class="algo-summary"></div><div data-algo-kpis class="sd-kpis"></div><div data-algo-graphs class="algo-graphs"><h3 class="font-semibold mb-2">Curva de rendimiento realizado</h3><div class="sd-equity"><canvas data-algo-chart="equity" aria-label="Curva de rendimiento realizado" role="img"></canvas></div><div class="sd-charts mt-4">${[['weekday','Resultado por día de la semana'],['monthly','Resultado por mes del año'],['yearly','Resultado por año']].map(([k,n])=>`<section><h3 class="font-semibold mb-2">${n}</h3><div class="sd-chart"><canvas data-algo-chart="${k}" aria-label="${n}" role="img"></canvas></div></section>`).join('')}</div></div><section><h3 class="font-semibold mb-3">Calendario interanual</h3><div class="overflow-x-auto"><table data-algo-calendar class="w-full text-center text-sm border-separate" style="border-spacing:2px"></table></div></section>`;
+                root.appendChild(el);el.querySelector('[data-algo-input="unit"]').value=p.unit;
+                const card={key,raw,el,charts:[],data:null,aggregates:null};algoCards.set(key,card);
+                el.querySelectorAll('[data-algo-input]').forEach(input=>input.addEventListener('change',()=>{
+                    const prop=input.dataset.algoInput;
+                    if(prop==='unit')p.unit=input.value;
+                    else{const n=Number(input.value);if(!input.value.trim()||!Number.isFinite(n)||(prop==='capital'?n<=0:n<0)){input.value=p[prop];return;}p[prop]=n;}
+                    updateAlgoCard(card,true);
+                }));
+                updateAlgoCard(card,false);
+                if(algoObserver)algoObserver.observe(el.querySelector('[data-algo-graphs]'));else drawAlgoCharts(card);
+                el.querySelector('[data-algo-graphs]').dataset.algoKey=key;
+            }
+        }
+        function updateAlgoCard(card,redraw){
+            const {el,raw}=card,p=algoPrefs(raw),d=algoSimulate(raw,p),hadCharts=card.charts.length>0;
+            algoDestroyCharts(card);card.data=d;
+            const status=el.querySelector('[data-algo-status]'),summary=el.querySelector('[data-algo-summary]'),kpis=el.querySelector('[data-algo-kpis]'),calendar=el.querySelector('[data-algo-calendar]'),graphs=el.querySelector('[data-algo-graphs]');
+            for(const node of [summary,kpis,graphs,calendar.closest('section')])node.classList.toggle('hidden',!d);
+            if(!d){status.textContent='Capital original no disponible o simulación no válida.';return;}
+            status.textContent='';
+            const a=algoAggregates(d),st=assessmentStats([d],d.initial),rows=curveRows([d]);card.aggregates=a;card.rows=rows;
+            const win=d.trades.filter(t=>t.net>0).length,rs=riskStats({...d,deals:events([d]),maxDrawdown:st.dd,netProfit:st.net});
+            const fmt=v=>p.unit==='%'?sdMetric(v/d.initial*100)+'%':formatCurrency(v);
+            const sign=v=>v>0?'text-success':v<0?'text-danger':'';
+            const amount=v=>(v>0?'+':'')+fmt(v);
+            const extreme=(map,best)=>{let result=null;for(const entry of map)if(!result||(best?entry[1]>result[1]:entry[1]<result[1]))result=entry;return result;};
+            const monthNames=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+            const dateLabel=(s)=>{const [y,m,day]=s.split('.');return day?`${+day} ${monthNames[+m-1]} ${y}`:`${monthNames[+m-1]} ${y}`;};
+            const item=(label,value,cls='',sub='')=>`<div class="sd-kpi"><small>${label}</small><strong class="${cls}">${value}</strong>${sub?`<small>${sub}</small>`:''}</div>`;
+            summary.innerHTML=item('Promedio diario de inversiones',a.days?sdMetric(st.n/a.days):'—','','Días naturales del período')+[['Peor día',a.daily,false],['Mejor día',a.daily,true],['Peor mes',a.monthly,false],['Mejor mes',a.monthly,true]].map(([label,map,best])=>{const v=extreme(map,best);return v?item(label,amount(v[1]),sign(v[1]),dateLabel(v[0])):item(label,'—');}).join('');
+            kpis.innerHTML=[['Beneficio neto',amount(st.net),sign(st.net)],['Retorno',sdMetric(st.net/d.initial*100)+'%',sign(st.net)],['Inversiones',st.n],['Acierto',st.n?sdMetric(win/st.n*100)+'%':'—'],['Factor de beneficio',sdMetric(st.pf),st.pf>1?'text-success':st.pf<1&&st.pf!==null?'text-danger':''],['Drawdown de balance',fmt(st.dd),st.dd>0?'text-danger':''],['Calmar',rs.calmar,sign(Number(rs.calmar))],['Factor de recuperación',sdMetric(st.recovery),sign(st.recovery)]].map(x=>item(...x)).join('');
+            const years=[...a.yearly.keys()].sort(),total=Array(12).fill(null);
+            const sum=xs=>xs.reduce((v,x)=>v+(x||0),0);
+            const money=v=>(v>=0?'+':'-')+new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(Math.abs(v));
+            const cell=(v,isTotal=false,y,mo)=>{if(v===null)return '<td class="cal-cell cal-empty">—</td>';const bg=isTotal?(v>=0?'#d1d5db':'#475569'):heatColor(v,d.initial),fg=isTotal?(v>=0?'#111827':'#fff'):heatText(bg),kind=isTotal?'cal-neutral':v>=0?'cal-positive':'cal-negative';return `<td class="cal-cell ${kind} yearly-cell ${isTotal?'':'month-cell'}" ${isTotal?'':`data-calendar-year="${y}" data-calendar-month="${mo}" tabindex="0"`} style="background-color:${bg};color:${fg}"><div class="font-bold">${money(v)}</div><div class="pct">${v>=0?'+':''}${(v/d.initial*100).toFixed(2)}%</div></td>`;};
+            calendar.innerHTML=years.length?'<thead><tr><th>Año</th>'+monthNames.map(m=>'<th>'+m+'</th>').join('')+'<th>Total</th></tr></thead><tbody>'+years.map(y=>{const row=monthNames.map((_,i)=>a.monthly.get(y+'.'+String(i+1).padStart(2,'0'))??null);row.forEach((v,i)=>{if(v!==null)total[i]=(total[i]||0)+v;});return '<tr><th>'+y+'</th>'+row.map((v,i)=>cell(v,false,y,i)).join('')+cell(sum(row),true)+'</tr>';}).join('')+'<tr><th>Total</th>'+total.map(v=>cell(v,true)).join('')+cell(sum(total),true)+'</tr></tbody>':'<tbody><tr><td>Sin inversiones registradas.</td></tr></tbody>';
+            if(redraw&&(hadCharts||!algoObserver||graphs.getBoundingClientRect().top<innerHeight+650&&graphs.getBoundingClientRect().bottom>-650))drawAlgoCharts(card);
+        }
+        function drawAlgoCharts(card){
+            if(!card.data||card.charts.length||!card.el.isConnected)return;
+            const {data:d,aggregates:a,rows,raw,el}=card,p=algoPrefs(raw);
+            const scale=v=>p.unit==='%'?v/d.initial*100:v,fmt=v=>p.unit==='%'?sdMetric(v)+'%':formatCurrency(v);
+            const common={responsive:true,maintainAspectRatio:false,animation:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>fmt(c.parsed.y)}}},scales:{x:{ticks:{color:'#a7b0bc',maxTicksLimit:14},grid:{color:'#8882'}},y:{ticks:{color:'#a7b0bc',callback:fmt},grid:{color:'#8882'}}}};
+            const canvas=k=>el.querySelector('[data-algo-chart="'+k+'"]');
+            const points=rows.map(z=>({x:Date.parse(z.time.replace(/\./g,'-').replace(' ','T')+'Z'),y:scale(z.acc)})).filter(z=>Number.isFinite(z.x));if(points.length)points.unshift({x:points[0].x,y:0});
+            card.charts.push(new Chart(canvas('equity'),{type:'line',data:{datasets:[{data:points,borderColor:systemColor(raw),borderWidth:1.25,borderCapStyle:'round',borderJoinStyle:'round',pointRadius:0,stepped:'after',tension:0}]},plugins:[curveAreaPlugin],options:{...common,devicePixelRatio:curvePixelRatio(),parsing:false,scales:{...common.scales,x:{type:'linear',...curveYearBounds(points[0]?.x,points.at(-1)?.x),afterBuildTicks:semesterTicks,ticks:{color:'#a7b0bc',autoSkip:false,maxRotation:0,minRotation:0,callback:v=>new Date(v).getUTCMonth()===0?String(new Date(v).getUTCFullYear()):''},grid:{color:ctx=>new Date(ctx.tick.value).getUTCMonth()===6?'#8881':'#8883'}}},plugins:{...common.plugins,tooltip:{callbacks:{title:items=>items.length?new Date(items[0].parsed.x).toISOString().slice(0,10):'',label:c=>fmt(c.parsed.y)}}}}}));
+            const years=[...a.yearly.keys()].sort();
+            for(const [id,labels,values] of [['weekday',['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'],a.weekday],['monthly',['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'],a.monthOfYear],['yearly',years,years.map(y=>a.yearly.get(y))]])card.charts.push(new Chart(canvas(id),{type:'bar',data:{labels,datasets:[{data:values.map(scale),backgroundColor:values.map(v=>v>=0?'#10b981':'#ef4444'),borderRadius:2}]},options:common}));
+        }
+
         let sdId=null,sdCharts=[];
         function renameSystemDetail(i){const d=loadedData[i];if(!d)return;const n=prompt('Nombre del sistema',nameOf(d));if(n!==null)editStrategy(i,'name',n);}
         function closeSystemDetail(){M('systemDetailDialog').close();}
@@ -1383,14 +1496,7 @@ async function readReportFile(file) {
         document.getElementById('strategyRows').addEventListener('dragover',e=>{if(e.target.closest('[data-system-index]')){e.preventDefault();e.dataTransfer.dropEffect='move';}});
         document.getElementById('strategyRows').addEventListener('drop',e=>{const row=e.target.closest('[data-system-index]');if(!row)return;e.preventDefault();const raw=e.dataTransfer.getData('text/plain');if(!/^\d+$/.test(raw))return;const a=+raw,b=+row.dataset.systemIndex;if(a===b||!loadedData[a]||!loadedData[b])return;const [d]=loadedData.splice(a,1);loadedData.splice(b,0,d);try{localStorage.setItem('metricas-order-'+(window.manualUid?.()||''),JSON.stringify(loadedData.map(x=>x.id)));}catch{}refreshViews();});
         function systemPeriod(d){let first='',last='';for(const t of d.trades||[]){const a=t.openTime||t.closeTime,b=t.closeTime||a;if(dated(a)&&(!first||a<first))first=a;if(dated(b)&&(!last||b>last))last=b;}const fmt=x=>{const [y,m,day]=x.slice(0,10).split('.');return `${+day} ${['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][+m-1]} ${y}`;};return first&&last?`${fmt(first)} – ${fmt(last)}`:'—';}
-        function heatColor(value,base){const p=Math.abs(value)/(base>0?base:100000)*100;const stops = [
-    [0, [248,241,186]],
-    [.5, value<0 ? [246,192,183] : [192,229,191]],
-    [2, value<0 ? [239,134,140] : [105,203,162]],
-    [5, value<0 ? [224,77,99] : [33,164,130]],
-    [12, value<0 ? [153,33,62] : [9,105,87]],
-    [25, value<0 ? [100,21,46] : [5,67,59]]
-];;let j=1;while(j<stops.length-1&&p>stops[j][0])j++;const [a,c]=stops[j-1],[b,d]=stops[j],f=Math.min(1,(p-a)/(b-a));return `rgba(${c.map((x,i)=>Math.round(x+(d[i]-x)*f)).join(',')},.85)`;}
+        function heatColor(value,base){const p=Math.abs(value)/(base>0?base:100000)*100;const stops=[[0,[248,241,186]],[.5,value<0?[246,192,183]:[197,229,183]],[2,value<0?[239,134,140]:[105,203,162]],[5,value<0?[224,77,99]:[33,164,130]],[12,value<0?[153,33,62]:[9,105,87]],[25,value<0?[100,21,46]:[5,67,59]]];let j=1;while(j<stops.length-1&&p>stops[j][0])j++;const [a,c]=stops[j-1],[b,d]=stops[j],f=Math.min(1,(p-a)/(b-a));return `rgba(${c.map((x,i)=>Math.round(x+(d[i]-x)*f)).join(',')},.85)`;}
         function heatText(bg){const rgb=bg.match(/\d+/g).map(Number);const l=rgb.map(x=>{x/=255;return x<=.04045?x/12.92:((x+.055)/1.055)**2.4});return .2126*l[0]+.7152*l[1]+.0722*l[2]<.18?'#ffffff':'#101827';}
         function riskStats(d){let bal=d.initial,peak=bal,dd=0;const grouped=new Map();for(const t of d.deals)grouped.set(t.time,(grouped.get(t.time)||0)+t.profit);for(const v of grouped.values()){bal+=v;peak=Math.max(peak,bal);if(peak>0)dd=Math.max(dd,(peak-bal)/peak);}const first=d.deals[0]?.time,last=d.deals.at(-1)?.time;const stamp=x=>Date.parse(String(x||'').slice(0,10).replace(/\./g,'-'));const years=(stamp(last)-stamp(first))/31557600000;const cagr=years>=1&&d.initial>0&&bal>0?Math.pow(bal/d.initial,1/years)-1:NaN;return {calmar:dd>0&&Number.isFinite(cagr)?(cagr/dd).toFixed(2):'—',recovery:d.maxDrawdown>0?(d.netProfit/d.maxDrawdown).toFixed(2):'—'};}
         function toggleCompare(){const p=M('comparePanel');p.classList.toggle('hidden');M('compareGrid').classList.toggle('dual',!p.classList.contains('hidden'));if(!p.classList.contains('hidden')){renderCompareSystems();renderCompare();}}
@@ -1660,8 +1766,7 @@ try{
         rows.sort((a,b)=>b.s-a.s);
         return rows.map(r=>`<div class="tt-row"><span class="tt-dot" style="background:${r.color}"></span><span class="tt-name">${escapeHtml(r.name)}</span><span class="tt-val ${cls(r.s)}">${money(r.s)}</span></div>`).join('');
     }
-    function buildIndividual(ym,raw){
-        const view = weightedView(raw);
+    function buildIndividual(ym,raw,view=weightedView(raw)){
         const rows=[];
         for(const tr of view.trades){const mt=String(tr.closeTime||'').match(/^(\d{4})\.(\d{2})/);
             if(mt && +mt[1]===ym.y && (+mt[2]-1)===ym.m) rows.push(tr);}
@@ -1690,7 +1795,10 @@ try{
         const insideCompare=!!cell.closest('#compareMonthly');
         const MN=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
         let title=`${MN[ym.m]} ${ym.y}`,body;
-        if(insideInd){
+        const card=algoCards.get(cell.closest('[data-algo-key]')?.dataset.algoKey);
+        if(card?.data){
+            body=buildIndividual(ym,card.raw,card.data);title=`${nameOf(card.raw)} · ${title}`;
+        } else if(insideInd){
             let raw=null;
             const sid=cell.dataset.systemId||cell.closest('[data-system-id]')?.dataset.systemId;
             if(sid!=null) raw=loadedData.find(d=>String(d.id)===String(sid));
