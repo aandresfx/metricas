@@ -820,21 +820,55 @@ async function readReportFile(file) {
         const curveAreaPlugin={
             id:'metricasCurveArea',
             beforeDatasetsDraw(chart){
-                const combined=chart.data.datasets.findIndex(d=>d.label==='Combinada'); const active=(chart.canvas.id==='sdEquity'||chart.canvas.dataset.algoChart==='equity')?0:chart.$areaDataset; const indices=[...new Set([combined,active])]; indices.forEach(index=>{
-                if(!Number.isInteger(index)||!chart.isDatasetVisible(index))return;
-                const ds=chart.data.datasets[index],meta=chart.getDatasetMeta(index),pts=meta.data;
-                if(!ds||pts.length<2||typeof meta.dataset?.path!=='function')return;
-                const first=pts.find(p=>!p.skip),last=[...pts].reverse().find(p=>!p.skip);
-                if(!first||!last)return;
-                let low=Infinity;for(const p of ds.data)if(Number.isFinite(p.y))low=Math.min(low,p.y);
-                if(!Number.isFinite(low))return;
-                const {ctx,chartArea:a}=chart,base=chart.scales.y.getPixelForValue(low);
-                if(!a||!Number.isFinite(base))return;
-                ctx.save();ctx.beginPath();ctx.rect(a.left,a.top,a.right-a.left,a.bottom-a.top);ctx.clip();
-                ctx.beginPath();meta.dataset.path(ctx);ctx.lineTo(last.x,base);ctx.lineTo(first.x,base);ctx.closePath();
-                const col=typeof ds.borderColor==='string'?ds.borderColor:'#94a3b8';
-                ctx.fillStyle=col;ctx.globalAlpha=.095;ctx.fill();ctx.restore();
-            },
+    const combined=chart.data.datasets.findIndex(d=>d.label==='Combinada');
+    const active=(chart.canvas.id==='sdEquity'||chart.canvas.dataset.algoChart==='equity')?0:chart.$areaDataset;
+
+    const indices=[...new Set([combined,active])];
+
+    for(const index of indices){
+        if(!Number.isInteger(index)||index<0||!chart.isDatasetVisible(index))continue;
+
+        const ds=chart.data.datasets[index];
+        const meta=chart.getDatasetMeta(index);
+        const pts=meta.data;
+
+        if(!ds||pts.length<2||typeof meta.dataset?.path!=='function')continue;
+
+        const first=pts.find(p=>!p.skip);
+        const last=[...pts].reverse().find(p=>!p.skip);
+
+        if(!first||!last)continue;
+
+        let low=Infinity;
+        for(const p of ds.data)
+            if(Number.isFinite(p.y))low=Math.min(low,p.y);
+
+        if(!Number.isFinite(low))continue;
+
+        const {ctx,chartArea:a}=chart;
+        const base=chart.scales.y.getPixelForValue(low);
+
+        if(!a||!Number.isFinite(base))continue;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(a.left,a.top,a.right-a.left,a.bottom-a.top);
+        ctx.clip();
+
+        ctx.beginPath();
+        meta.dataset.path(ctx);
+        ctx.lineTo(last.x,base);
+        ctx.lineTo(first.x,base);
+        ctx.closePath();
+
+        const col=typeof ds.borderColor==='string'?ds.borderColor:'#94a3b8';
+
+        ctx.fillStyle=col;
+        ctx.globalAlpha=.095;
+        ctx.fill();
+        ctx.restore();
+    }
+},
             afterEvent(chart,args){
                 if((chart.canvas.id==='sdEquity'||chart.canvas.dataset.algoChart==='equity'))return;
                 const e=args.event,a=chart.chartArea;let index=null,best=11;
