@@ -226,7 +226,7 @@ body.lasso-active{user-select:none;cursor:crosshair}
         <div id="view-algorithms" class="hidden space-y-5">
             <header><h2 class="text-xl font-bold">Algoritmos</h2><p class="text-sm text-gray-400 mt-1">Simulación individual con riesgo fijo: 1% representa el riesgo original del informe. Resultados realizados; el calendario y los extremos se calculan por cierre de inversión. No modifica el portafolio.</p></header>
             <p id="algoEmpty" class="glass-panel p-5 hidden">No hay algoritmos visibles en el listado de sistemas.</p>
-            <div id="algoList" class="space-y-6"></div>
+            <div class="glass-panel p-4 flex flex-wrap gap-3 items-center"><a href="algoritmos.html" target="_blank" rel="noopener" class="bg-panel px-3 py-2 rounded">Abrir catálogo público</a><button class="bg-panel px-3 py-2 rounded" onclick="publicManage()">Gestionar publicación</button><span id="publicStatus" role="status"></span></div><div id="algoList" class="space-y-6"></div>
         </div>
         <div id="view-trades" class="hidden">
             <div class="flex justify-between items-center mb-4">
@@ -1625,7 +1625,7 @@ async function readReportFile(file) {
     <script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-app.js';
 import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js';
-import {getFirestore,collection,doc,getDocsFromServer,writeBatch,updateDoc,runTransaction} from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js';
+import {getFirestore,collection,doc,getDocsFromServer,writeBatch,updateDoc,runTransaction,setDoc,deleteDoc} from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js';
 const app=initializeApp({apiKey:'AIzaSyBsVZH9Oohcr2e9Xo_j4G-lMTEXMBwQX-8',authDomain:'metricasmt5.firebaseapp.com',projectId:'metricasmt5',storageBucket:'metricasmt5.firebasestorage.app',messagingSenderId:'870250859199',appId:'1:870250859199:web:67c58c50ad6139db5bd40a'});
 const auth=getAuth(app),db=getFirestore(app),bridge=window.appBridge;
 const el=id=>document.getElementById(id);let busy=false,ready=false;
@@ -1661,6 +1661,25 @@ async function load(uid){ready=false;controls();status('Comprobando informes…'
 
 window.manualUid=()=>auth.currentUser?.uid||'';
 window.cloudManualSave=async(data)=>{if(busy||!ready||!auth.currentUser)throw Error('Sin conexión disponible o sincronización en curso');busy=true;controls();try{const uid=auth.currentUser.uid,id=data.id;const clean={...data};for(const k of ['id','selected','revision','created','name','timeOffset'])delete clean[k];const json=JSON.stringify(clean),chunks=[];for(let i=0;i<json.length;i+=100000)chunks.push(json.slice(i,i+100000));if(chunks.length>20)throw Error('Sistema demasiado grande. Crea otro sistema.');const ref=report(uid,id);const revision=await runTransaction(db,async tx=>{const snap=await tx.get(ref);const old=snap.exists()?snap.data():null;if((old?.revision||0)!==(data.revision||0)||(!old&&data.revision))throw Error('El sistema cambió en otro dispositivo. Sincroniza antes de guardar.');if(old&&data.revision===0)throw Error('Identificador ya existente');const meta={name:data.name,color:old?.color||data.color||bridge.colors[0],timeOffset:data.timeOffset||0,notes:data.notes||old?.notes||'',dataProvider:old?.dataProvider??data.dataProvider??'',hidden:!!(data.hidden??old?.hidden),weightPct:Number.isFinite(data.weightPct)?data.weightPct:(Number.isFinite(old?.weightPct)?old.weightPct:100),count:chunks.length,created:data.created||Date.now(),revision:(old?.revision||0)+1};chunks.forEach((text,index)=>tx.set(doc(parts(uid,id),String(index)),{index,text}));for(let i=chunks.length;i<(old?.count||0);i++)tx.delete(doc(parts(uid,id),String(i)));tx.set(ref,meta);return meta.revision;});if(auth.currentUser?.uid!==uid)throw Error('La sesión cambió');const next={...data,revision,selected:data.selected!==false};bridge.set([...bridge.get().filter(d=>d.id!==id),next].sort((a,b)=>a.created-b.created||a.id.localeCompare(b.id)));status('Registro manual guardado en Firebase');return next;}finally{busy=false;controls();}};
+
+window.publicManage=()=>run(async()=>{
+ if(!ready||!auth.currentUser)throw Error('Inicia sesión y sincroniza primero.');
+ const root=collection(db,'publicAlgorithms');
+ const existing=(await getDocsFromServer(root)).docs;
+ const visible=bridge.get().filter(systemVisible), candidates=visible.filter(d=>!d.manual);
+ const menu=candidates.map((d,i)=>`${i+1}. ${nameOf(d)} ${existing.some(x=>x.id===d.id)?'(publicado)':''}`).join('\n');
+ const choice=prompt('Publicar o actualizar: escribe el número. Para retirar, escribe - seguido del número de la lista de publicados.\n\n'+menu+'\n\nPublicados:\n'+existing.map((d,i)=>`-${i+1}. ${d.data().name}`).join('\n'));
+ if(choice===null)return;const n=Number(choice);if(!Number.isInteger(n)||!n)throw Error('Número inválido');
+ if(n<0){const x=existing[-n-1];if(!x)throw Error('Número inválido');if(confirm('Retirar '+x.data().name+' del catálogo público?'))await deleteDoc(x.ref);}
+ else{const raw=candidates[n-1];if(!raw)throw Error('Número inválido');const d=effectiveReport(raw),c=coverage(d);if(!(d.initial>0)||!c.first||!c.last)throw Error('Informe sin capital o cobertura válida');
+ const trades=(d.trades||[]).map(t=>[String(t.closeTime||''),Number(t.net)]).filter(t=>/^\d{4}\.\d{2}\.\d{2}/.test(t[0])&&Number.isFinite(t[1])).sort((a,b)=>a[0].localeCompare(b[0]));
+ if(!trades.length||trades.length!==(d.trades||[]).length)throw Error('Informe con cierres inválidos');
+ const payload=JSON.stringify(trades);if(new TextEncoder().encode(payload).length>850000)throw Error('Informe demasiado grande para publicación individual');
+ if(!confirm('Publicar '+nameOf(raw)+'? Los visitantes podrán descargar fechas de cierre y resultados netos históricos. No se publican imágenes, precios ni parámetros.'))return;
+ await setDoc(doc(root,raw.id),{name:String(nameOf(raw)),color:systemColor(raw),number:visible.indexOf(raw)+1,initial:Number(d.initial),first:c.first,last:c.last,payload,updated:Date.now()});}
+ el('publicStatus').textContent='Catálogo público actualizado.';
+});
+
 window.cloudLogin=()=>run(async()=>{await signInWithPopup(auth,new GoogleAuthProvider());});
 window.cloudLogout=()=>run(async()=>{closeManual();await signOut(auth);});
 window.cloudRefresh=()=>run(async()=>{if(auth.currentUser){await load(auth.currentUser.uid);void syncLan();}});
