@@ -9,7 +9,25 @@
 .cal-cell.month-cell:focus-visible{outline:2px solid #93c5fd;outline-offset:1px}
 .cal-cell .pct{font-size:12px;font-weight:400}
 article header input,article header select{text-align:center;text-align-last:center}article header input.capital{width:135px}
-article:nth-child(even){background:#252525}.brand{display:flex;align-items:center;gap:12px}.brand img{width:32px;height:32px;object-fit:cover;border-radius:50%}#status:empty{display:none}</style><main><header><div class="brand"><img src="./logo%20nuevo.png" alt="Logo"><h1>Mercados evolutivos</h1></div><button onclick="location.reload()">Actualizar</button></header><p>Para el análisis comparativo, los algoritmos se normalizan a 1% de riesgo fijo, sin interés compuesto y con ticks reales de Dukascopy.</p><p id="status" role="status">Cargando catálogo…</p><div id="catalog"></div></main><script type="module">
+article:nth-child(even){background:#252525}.brand{display:flex;align-items:center;gap:12px}.brand img{width:32px;height:32px;object-fit:cover;border-radius:50%}#status:empty{display:none}.portfolio-selector{margin:20px 0;padding:14px 18px;border:1px solid #414141;border-radius:12px;background:#282828}
+.portfolio-selector header{gap:8px}
+.portfolio-selector h2{font-size:16px;margin:0}
+.switches{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.switch-item{display:inline-flex;align-items:center;gap:8px;margin:0;border:1px solid #454545;border-radius:8px;background:#303030;padding:7px 10px;cursor:pointer}
+.switch-item:has(input:checked){border-color:#8794a4;background:#393939}
+.switch-item input,.article-switch input{appearance:none;width:32px;height:18px;padding:0;margin:0;background:#505050;border:1px solid #777;border-radius:20px;position:relative;cursor:pointer;flex:none}
+.switch-item input:checked,.article-switch input:checked{background:#18846f;border-color:#18846f}
+.switch-item input::after,.article-switch input::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;background:#eee;border-radius:50%;transition:transform .15s}
+.switch-item input:checked::after,.article-switch input:checked::after{transform:translateX(14px)}
+.switch-item input:focus-visible,.article-switch input:focus-visible{outline:2px solid #93c5fd;outline-offset:3px}
+.system-dot{width:9px;height:9px;border-radius:50%;flex:none}
+.article-switch{display:inline-flex;align-items:center;gap:7px;color:#b8bfc8;font-size:12px;margin:0 0 6px}
+#portfolio{scroll-margin-top:16px}
+#portfolio article{background:#282828;border-color:#606060}
+#portfolio .portfolio-note{font-size:12px;line-height:1.5;margin-top:8px}
+#portfolioLink{color:#eee;text-decoration:none;border:1px solid #555;border-radius:6px;background:#333;padding:8px}
+[hidden]{display:none!important}
+</style><main><header><div class="brand"><img src="./logo%20nuevo.png?v=2" alt="Logo"><h1>Mercados evolutivos</h1></div><button onclick="location.reload()">Actualizar</button></header><p>Para el análisis comparativo, los algoritmos se normalizan a 1% de riesgo fijo, sin interés compuesto y con ticks reales de Dukascopy.</p><p id="status" role="status">Cargando catálogo…</p><section id="portfolioSelector" class="portfolio-selector" hidden><header><h2>Construir portafolio</h2><a href="#portfolio" id="portfolioLink" hidden>Ver portafolio ↓</a></header><div class="switches" id="switches"></div></section><div id="catalog"></div><section id="portfolio" hidden></section></main><script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-app.js';
 import {getFirestore,collection,getDocsFromServer} from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js';
 const app=initializeApp({apiKey:'AIzaSyBsVZH9Oohcr2e9Xo_j4G-lMTEXMBwQX-8',authDomain:'metricasmt5.firebaseapp.com',projectId:'metricasmt5',storageBucket:'metricasmt5.firebasestorage.app',messagingSenderId:'870250859199',appId:'1:870250859199:web:67c58c50ad6139db5bd40a'});
@@ -19,9 +37,124 @@ function heatColor(value,base){const p=Math.abs(value)/(base>0?base:100000)*100;
 function heatText(bg){const rgb=bg.match(/\d+/g).map(Number);const l=rgb.map(x=>{x/=255;return x<=.04045?x/12.92:((x+.055)/1.055)**2.4});return .2126*l[0]+.7152*l[1]+.0722*l[2]<.18?'#ffffff':'#101827';}
 function algoCapitalFormat(n){return '$'+Number(n).toLocaleString('es-AR',{minimumFractionDigits:0,maximumFractionDigits:0});}
 function algoInputNumber(s){s=String(s).trim().replace(/^\$\s*/,'');if(!s)return NaN;if(/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(s))s=s.replace(/\./g,'');if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');return /^\d+(\.\d+)?$/.test(s)?Number(s):NaN;}
-function card(d){const trades=JSON.parse(d.payload),el=document.createElement('article');el.innerHTML=`<header><div><h2></h2><small class="period"></small></div><div><label>Capital <input class="capital" type="text" inputmode="decimal"></label><label>Riesgo % <input class="risk" type="text" inputmode="decimal" value="1"></label><label>Unidad <select><option>USD</option><option>%</option></select></label></div></header><div class="cards"></div><h3>Curva de rendimiento realizado</h3><div class="chart"><canvas></canvas></div><div class="bars">${['Resultado por día','Resultado por mes','Resultado por año'].map(x=>`<section><h3>${x}</h3><div class="chart"><canvas></canvas></div></section>`).join('')}</div><h3>Calendario interanual</h3><div class="scroll"><table></table></div>`;root.append(el);el.querySelector('h2').textContent=d.number+' · '+d.name;el.querySelector('.period').textContent=d.first+' — '+d.last;const cap=el.querySelector('.capital'),ri=el.querySelector('.risk');let baseValue=Number(d.initial),riskValue=1;cap.value=algoCapitalFormat(baseValue);let charts=[];
-function render(){const base=baseValue,risk=riskValue;if(!(base>0)||risk<0||!Number.isFinite(risk))return;const f=base/d.initial*risk,unit=el.querySelector('select').value,fmt=v=>unit==='%'?pct(v/base*100):money(v),daily=new Map(),monthly=new Map(),yearly=new Map(),week=Array(7).fill(0),mos=Array(12).fill(0);let acc=0,peak=0,dd=0,win=0,g=0,l=0;const points=[{x:Math.min(date(d.first),date(trades[0][0])-1),y:0}],add=(m,k,v)=>m.set(k,(m.get(k)||0)+v);for(const [t,n] of trades){const v=n*f,day=t.slice(0,10),mo=t.slice(0,7),yr=t.slice(0,4),m=+t.slice(5,7)-1;acc+=v;peak=Math.max(peak,acc);dd=Math.max(dd,peak-acc);if(v>0){win++;g+=v}else l-=v;add(daily,day,v);add(monthly,mo,v);add(yearly,yr,v);week[(new Date(date(day)).getUTCDay()+6)%7]+=v;mos[m]+=v;points.push({x:date(t),y:acc});}const days=(date(d.last)-date(d.first))/86400000+1,ext=(m,b)=>[...m].sort((a,c)=>b?c[1]-a[1]:a[1]-c[1])[0],items=[['Promedio diario de inversiones',(trades.length/days).toFixed(2)],...[[daily,false,'Peor día'],[daily,true,'Mejor día'],[monthly,false,'Peor mes'],[monthly,true,'Mejor mes']].map(([m,b,k])=>{const x=ext(m,b);return [k,fmt(x[1]),x[1],x[0]]}),['Beneficio neto',fmt(acc),acc],['Retorno',pct(acc/base*100),acc],['Inversiones',trades.length],['Acierto',pct(win/trades.length*100)],['Factor de beneficio',l?(g/l).toFixed(2):'—'],['Drawdown de balance',fmt(dd),-dd],['Calmar',dd&&days>0?(acc/(days/365.25)/dd).toFixed(2):'—'],['Factor de recuperación',dd?(acc/dd).toFixed(2):'—']];const cards=el.querySelector('.cards');cards.replaceChildren();for(const [k,v,sign,sub] of items){const c=document.createElement('div');c.className='card';const a=document.createElement('small'),b=document.createElement('strong');a.textContent=k;b.textContent=v;b.className=sign>0?'pos':sign<0?'neg':'';c.append(a,b);if(sub){const z=document.createElement('small');z.textContent=sub;c.append(z)}cards.append(c)}
-charts.forEach(c=>c.destroy());charts=[];const canv=el.querySelectorAll('canvas'),scale=v=>unit==='%'?v/base*100:v,color=/^#[0-9a-f]{6}$/i.test(d.color)?d.color:'#24c9a0',common={responsive:true,maintainAspectRatio:false,animation:false,plugins:{legend:{display:false}},scales:{y:{ticks:{color:'#aaa',callback:v=>unit==='%'?pct(v):money(v)},grid:{color:'#ffffff12'}},x:{ticks:{color:'#aaa'},grid:{color:'#ffffff12'}}}};charts.push(new Chart(canv[0],{type:'line',data:{datasets:[{data:points.map(p=>({...p,y:scale(p.y)})),borderColor:color,backgroundColor:color+'22',fill:{value:scale(Math.min(...points.map(p=>p.y)))},pointRadius:0,borderWidth:1.3,stepped:'after'}]},options:{...common,scales:{...common.scales,x:{type:'linear',min:Date.UTC(new Date(points[0].x).getUTCFullYear(),0,1),max:Date.UTC(new Date(points.at(-1).x).getUTCFullYear()+1,0,1),afterBuildTicks:s=>{s.ticks=[];for(let y=new Date(s.min).getUTCFullYear();y<=new Date(s.max).getUTCFullYear();y++)s.ticks.push({value:Date.UTC(y,0,1)});},ticks:{color:'#aaa',autoSkip:false,maxRotation:0,minRotation:0,callback:v=>new Date(v).getUTCFullYear()}}},plugins:{legend:{display:false},tooltip:{callbacks:{title:a=>new Date(a[0].parsed.x).toISOString().slice(0,10),label:c=>unit==='%'?pct(c.parsed.y):money(c.parsed.y)}}}}}));const years=[...yearly.keys()].sort();for(const [i,labels,vals] of [[1,['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'],week],[2,months,mos],[3,years,years.map(y=>yearly.get(y))]])charts.push(new Chart(canv[i],{type:'bar',data:{labels,datasets:[{data:vals.map(scale),backgroundColor:vals.map(v=>v>=0?'#159d88':'#c64e68')}]},options:common}));const cell=(v,total=false)=>{if(v===undefined)return '<td class="cal-cell cal-empty">—</td>';const bg=total?(v>=0?'#d1d5db':'#475569'):heatColor(v,base),fg=total?(v>=0?'#111827':'#fff'):heatText(bg),kind=total?'cal-neutral':v>=0?'cal-positive':'cal-negative';const amount=(v>=0?'+':'-')+money(Math.abs(v));return `<td class="cal-cell ${kind}" style="background-color:${bg};color:${fg}"><b>${amount}</b><div class="pct">${v>=0?'+':''}${pct(v/base*100)}</div></td>`;};el.querySelector('table').innerHTML='<thead><tr><th>Año</th>'+months.map(m=>'<th>'+m+'</th>').join('')+'<th>Total</th></tr></thead><tbody>'+years.map(y=>'<tr><th>'+y+'</th>'+months.map((_,i)=>cell(monthly.get(y+'.'+String(i+1).padStart(2,'0')))).join('')+cell(yearly.get(y),true)+'</tr>').join('')+'<tr><th>Total</th>'+mos.map(v=>cell(v,true)).join('')+cell(acc,true)+'</tr></tbody>';}
-cap.addEventListener('change',()=>{const n=algoInputNumber(cap.value);if(Number.isFinite(n)&&n>0)baseValue=n;cap.value=algoCapitalFormat(baseValue);render();});ri.addEventListener('change',()=>{const n=Number(ri.value.replace(',','.'));if(ri.value.trim()&&Number.isFinite(n)&&n>=0)riskValue=n;ri.value=riskValue;render();});el.querySelector('select').addEventListener('change',render);render();}
-try{const snap=await getDocsFromServer(collection(db,'publicAlgorithms'));const rows=snap.docs.map(x=>x.data()).sort((a,b)=>a.number-b.number);status.textContent=rows.length?'':'Todavía no hay algoritmos publicados.';for(const d of rows){try{card(d)}catch(e){console.error(e);status.textContent+=' · Un informe no pudo mostrarse.'}}}catch(e){status.textContent='No se pudo cargar el catálogo: '+e.message;}
+// La selección y las simulaciones existen únicamente en esta pestaña.
+const entries=new Map(),active=new Set();
+const portfolioRoot=document.querySelector('#portfolio'),switches=document.querySelector('#switches');
+const portfolioControls={base:100000,unit:'USD'};
+const colorOf=d=>/^#[0-9a-f]{6}$/i.test(d.color)?d.color:'#24c9a0';
+let portfolioPanel=null;
+function validTrades(d){
+    const rows=JSON.parse(d.payload);
+    if(!Number.isFinite(Number(d.initial))||Number(d.initial)<=0||!Number.isFinite(date(d.first))||!Number.isFinite(date(d.last))||date(d.first)>date(d.last)||!Array.isArray(rows)||!rows.length||rows.some(t=>!Array.isArray(t)||!/^\d{4}\.\d{2}\.\d{2}/.test(t[0])||!Number.isFinite(date(t[0]))||!Number.isFinite(t[1])))throw Error('Informe inválido');
+    return rows.sort((a,b)=>date(a[0])-date(b[0]));
+}
+function calculate(trades,first,last,base,f,mergeTimes=false){
+    const daily=new Map(),monthly=new Map(),yearly=new Map(),week=Array(7).fill(0),mos=Array(12).fill(0);
+    let acc=0,peak=0,dd=0,win=0,g=0,l=0,low=0,stamp=null,pending=0;
+    const points=[{x:Math.min(date(first),date(trades[0][0])-1),y:0}];
+    const add=(m,k,v)=>m.set(k,(m.get(k)||0)+v);
+    function closePoint(){if(stamp===null)return;acc+=pending;peak=Math.max(peak,acc);dd=Math.max(dd,peak-acc);low=Math.min(low,acc);points.push({x:stamp,y:acc});pending=0;}
+    for(const [t,n] of trades){
+        const v=n*f,day=t.slice(0,10),mo=t.slice(0,7),yr=t.slice(0,4),m=+t.slice(5,7)-1,x=date(t);
+        if(stamp!==null&&(!mergeTimes||stamp!==x))closePoint();
+        stamp=x;pending+=v;
+        if(v>0){win++;g+=v;}else l-=v;
+        add(daily,day,v);add(monthly,mo,v);add(yearly,yr,v);
+        week[(new Date(date(day)).getUTCDay()+6)%7]+=v;mos[m]+=v;
+    }
+    closePoint();
+    const days=(date(last)-date(first))/86400000+1;
+    return {daily,monthly,yearly,week,mos,acc,dd,win,g,l,points,days,low};
+}
+function makePanel(d,trades,{parent=root,isPortfolio=false,onRisk,onSelection,key}={}){
+    const el=document.createElement('article');
+    el.innerHTML=`<header><div><h2></h2><small class="period"></small></div><div><label>Capital <input class="capital" type="text" inputmode="decimal"></label>${isPortfolio?'':'<label>Riesgo % <input class="risk" type="text" inputmode="decimal" value="1"></label>'}<label>Unidad <select><option>USD</option><option>%</option></select></label></div></header>${isPortfolio?'<p class="portfolio-note"></p>':''}<div class="cards"></div><h3>Curva de rendimiento realizado</h3><div class="chart"><canvas></canvas></div><div class="bars">${['Resultado por día','Resultado por mes','Resultado por año'].map(x=>`<section><h3>${x}</h3><div class="chart"><canvas></canvas></div></section>`).join('')}</div><h3>Calendario interanual</h3><div class="scroll"><table></table></div>`;
+    parent.append(el);
+    const cap=el.querySelector('.capital'),ri=el.querySelector('.risk'),unitInput=el.querySelector('select');
+    let baseValue=isPortfolio?portfolioControls.base:Number(d.initial),riskValue=1,charts=[];
+    cap.value=algoCapitalFormat(baseValue);
+    if(isPortfolio)unitInput.value=portfolioControls.unit;
+    let toggle=null;
+    if(!isPortfolio){
+        const label=document.createElement('label');label.className='article-switch';
+        toggle=document.createElement('input');toggle.type='checkbox';toggle.setAttribute('role','switch');toggle.setAttribute('aria-label','Incluir '+d.name+' en el portafolio');
+        label.append(toggle,'Incluir en portafolio');
+        el.querySelector('header > div').prepend(label);
+        toggle.addEventListener('change',()=>onSelection(key,toggle.checked));
+    }
+    function render(){
+        const base=baseValue,risk=riskValue;
+        if(!(base>0)||!trades.length)return;
+        const f=isPortfolio?base:base/d.initial*risk,unit=unitInput.value,fmt=v=>unit==='%'?pct(v/base*100):money(v);
+        const {daily,monthly,yearly,week,mos,acc,dd,win,g,l,points,days,low}=calculate(trades,d.first,d.last,base,f,isPortfolio);
+        el.querySelector('h2').textContent=isPortfolio?'Portafolio combinado':d.number+' · '+d.name;
+        el.querySelector('.period').textContent=d.first+' — '+d.last;
+        if(isPortfolio)el.querySelector('.portfolio-note').textContent=d.note;
+        const ext=(m,b)=>[...m].sort((a,c)=>b?c[1]-a[1]:a[1]-c[1])[0];
+        const items=[['Promedio diario de inversiones',(trades.length/days).toFixed(2)],...[[daily,false,'Peor día'],[daily,true,'Mejor día'],[monthly,false,'Peor mes'],[monthly,true,'Mejor mes']].map(([m,b,k])=>{const x=ext(m,b);return [k,fmt(x[1]),x[1],x[0]]}),['Beneficio neto',fmt(acc),acc],['Retorno',pct(acc/base*100),acc],['Inversiones',trades.length],['Acierto',pct(win/trades.length*100)],['Factor de beneficio',l?(g/l).toFixed(2):g?'∞':'—'],['Drawdown de balance',fmt(dd),-dd],['Calmar',dd&&days>0?(acc/(days/365.25)/dd).toFixed(2):'—'],['Factor de recuperación',dd?(acc/dd).toFixed(2):'—']];
+        const cards=el.querySelector('.cards');cards.replaceChildren();
+        for(const [k,v,sign,sub] of items){
+            const c=document.createElement('div');c.className='card';
+            const a=document.createElement('small'),b=document.createElement('strong');a.textContent=k;b.textContent=v;b.className=sign>0?'pos':sign<0?'neg':'';c.append(a,b);
+            if(sub){const z=document.createElement('small');z.textContent=sub;c.append(z);}cards.append(c);
+        }
+        charts.forEach(c=>c.destroy());charts=[];
+        const canv=el.querySelectorAll('canvas'),scale=v=>unit==='%'?v/base*100:v,color=isPortfolio?'#ffffff':colorOf(d);
+        const common={responsive:true,maintainAspectRatio:false,animation:false,plugins:{legend:{display:false}},scales:{y:{ticks:{color:'#aaa',callback:v=>unit==='%'?pct(v):money(v)},grid:{color:'#ffffff12'}},x:{ticks:{color:'#aaa'},grid:{color:'#ffffff12'}}}};
+        charts.push(new Chart(canv[0],{type:'line',data:{datasets:[{data:points.map(p=>({...p,y:scale(p.y)})),borderColor:color,backgroundColor:isPortfolio?'rgba(255,255,255,.095)':color+'22',fill:{value:scale(low)},pointRadius:0,borderWidth:2.3,stepped:'after'}]},options:{...common,devicePixelRatio:Math.min(4,Math.max(2,window.devicePixelRatio||1)),scales:{...common.scales,x:{type:'linear',min:Date.UTC(new Date(points[0].x).getUTCFullYear(),0,1),max:Date.UTC(new Date(points.at(-1).x).getUTCFullYear()+1,0,1),afterBuildTicks:s=>{s.ticks=[];for(let y=new Date(s.min).getUTCFullYear();y<=new Date(s.max).getUTCFullYear();y++)s.ticks.push({value:Date.UTC(y,0,1)});},ticks:{color:'#aaa',autoSkip:false,maxRotation:0,minRotation:0,callback:v=>new Date(v).getUTCFullYear()}}},plugins:{legend:{display:false},tooltip:{callbacks:{title:a=>new Date(a[0].parsed.x).toISOString().slice(0,10),label:c=>unit==='%'?pct(c.parsed.y):money(c.parsed.y)}}}}}));
+        const years=[...yearly.keys()].sort();
+        for(const [i,labels,vals] of [[1,['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'],week],[2,months,mos],[3,years,years.map(y=>yearly.get(y))]])charts.push(new Chart(canv[i],{type:'bar',data:{labels,datasets:[{data:vals.map(scale),backgroundColor:vals.map(v=>v>=0?'#159d88':'#c64e68')}]},options:common}));
+        const cell=(v,total=false)=>{
+            if(v===undefined)return '<td class="cal-cell cal-empty">—</td>';
+            const bg=total?(v>=0?'#d1d5db':'#475569'):heatColor(v,base),fg=total?(v>=0?'#111827':'#fff'):heatText(bg),kind=total?'cal-neutral':v>=0?'cal-positive':'cal-negative';
+            const amount=(v>=0?'+':'-')+money(Math.abs(v));
+            return `<td class="cal-cell ${kind}" style="background-color:${bg};color:${fg}"><b>${amount}</b><div class="pct">${v>=0?'+':''}${pct(v/base*100)}</div></td>`;
+        };
+        el.querySelector('table').innerHTML='<thead><tr><th>Año</th>'+months.map(m=>'<th>'+m+'</th>').join('')+'<th>Total</th></tr></thead><tbody>'+years.map(y=>'<tr><th>'+y+'</th>'+months.map((_,i)=>cell(monthly.get(y+'.'+String(i+1).padStart(2,'0')))).join('')+cell(yearly.get(y),true)+'</tr>').join('')+'<tr><th>Total</th>'+mos.map(v=>cell(v,true)).join('')+cell(acc,true)+'</tr></tbody>';
+    }
+    cap.addEventListener('change',()=>{const n=algoInputNumber(cap.value);if(Number.isFinite(n)&&n>0)baseValue=n;cap.value=algoCapitalFormat(baseValue);if(isPortfolio)portfolioControls.base=baseValue;render();});
+    ri?.addEventListener('change',()=>{const n=Number(ri.value.replace(',','.'));if(ri.value.trim()&&Number.isFinite(n)&&n>=0)riskValue=n;ri.value=riskValue;render();onRisk?.(key,riskValue);});
+    unitInput.addEventListener('change',()=>{if(isPortfolio)portfolioControls.unit=unitInput.value;render();});
+    render();
+    return {toggle,update(next,newTrades){d=next;trades=newTrades;render();},destroy(){charts.forEach(c=>c.destroy());el.remove();}};
+}
+function setSelection(key,checked){
+    const entry=entries.get(key);if(!entry)return;
+    if(checked)active.add(key);else active.delete(key);
+    entry.toggle.checked=checked;entry.panel.toggle.checked=checked;updatePortfolio();
+}
+function updatePortfolio(){
+    const list=[...entries.entries()].filter(([key])=>active.has(key)).map(([,e])=>e);
+    document.querySelector('#portfolioLink').hidden=!list.length;
+    if(!list.length){portfolioPanel?.destroy();portfolioPanel=null;portfolioRoot.hidden=true;return;}
+    portfolioRoot.hidden=false;
+    // Each historical net amount is normalized by that algorithm's original capital
+    // and multiplied by its own selected risk, then scaled by the shared capital.
+    const merged=list.flatMap(e=>e.trades.map(([t,n])=>[t,n/Number(e.d.initial)*e.risk])).sort((a,b)=>date(a[0])-date(b[0]));
+    const first=list.map(e=>e.d.first).sort((a,b)=>date(a)-date(b))[0];
+    const last=list.map(e=>e.d.last).sort((a,b)=>date(b)-date(a))[0];
+    const d={first,last,note:list.map(e=>e.d.number+' · '+e.d.name+' ('+e.risk.toLocaleString('es-AR',{maximumFractionDigits:6})+'%)').join('  |  ')+' · Capital compartido, riesgo de cada sistema según su ficha. Histórico disponible de cada algoritmo; sin equidad flotante.'};
+    if(portfolioPanel)portfolioPanel.update(d,merged);
+    else portfolioPanel=makePanel(d,merged,{parent:portfolioRoot,isPortfolio:true});
+}
+function addAlgorithm(key,d){
+    const trades=validTrades(d);
+    const entry={d,trades,risk:1};
+    entry.panel=makePanel(d,trades,{key,onSelection:setSelection,onRisk:(id,risk)=>{const e=entries.get(id);e.risk=risk;e.riskLabel.textContent=risk.toLocaleString('es-AR',{maximumFractionDigits:6})+'%';if(active.has(id))updatePortfolio();}});
+    const label=document.createElement('label');label.className='switch-item';
+    const toggle=document.createElement('input');toggle.type='checkbox';toggle.setAttribute('role','switch');toggle.setAttribute('aria-label','Incluir '+d.name+' en el portafolio');
+    const dot=document.createElement('span');dot.className='system-dot';dot.style.backgroundColor=colorOf(d);
+    const name=document.createElement('span');name.textContent=d.number+' · '+d.name;
+    const riskLabel=document.createElement('small');riskLabel.textContent='1%';
+    label.append(toggle,dot,name,riskLabel);switches.append(label);
+    entry.toggle=toggle;entry.riskLabel=riskLabel;entries.set(key,entry);
+    toggle.addEventListener('change',()=>setSelection(key,toggle.checked));
+}
+try{
+    const snap=await getDocsFromServer(collection(db,'publicAlgorithms'));
+    const rows=snap.docs.map(x=>({key:x.id,d:x.data()})).sort((a,b)=>a.d.number-b.d.number);
+    status.textContent=rows.length?'':'Todavía no hay algoritmos publicados.';
+    for(const {key,d} of rows){try{addAlgorithm(key,d);}catch(e){console.error(e);status.textContent+=' · Un informe no pudo mostrarse.';}}
+    document.querySelector('#portfolioSelector').hidden=!entries.size;
+}catch(e){status.textContent='No se pudo cargar el catálogo: '+e.message;}
 </script></html>
