@@ -150,7 +150,7 @@ body.auth-locked #accessGate{position:fixed;inset:0;z-index:1000000;background:#
 #accessGate .access-actions :is(button,a):focus-visible{outline:2px solid #93c5fd;outline-offset:3px}
 #guestStatus{font-size:13px;color:#b5b8bf;text-align:center;max-width:420px}
 #guestStatus:empty{display:none}
-</style></head>
+</style><style> #strategyRows input[type="checkbox"] {     appearance: none;     -webkit-appearance: none;     position: relative;     width: 34px;     height: 18px;     min-width: 34px;     margin: 0;     padding: 0;     border: none;     border-radius: 20px;     background: #505050;     cursor: pointer;     transition: background .18s ease; }  #strategyRows input[type="checkbox"]::before {     content: "";     position: absolute;     top: 3px;     left: 3px;     width: 12px;     height: 12px;     border-radius: 50%;     background: #f5f5f5;     transition: transform .18s ease; }  #strategyRows input[type="checkbox"]:checked {     background: #218574; }  #strategyRows input[type="checkbox"]:checked::before {     transform: translateX(16px); }  #strategyRows input[type="checkbox"]:focus-visible {     outline: 2px solid #94a3b8;     outline-offset: 3px; } </style> </head>
 <body class="flex h-screen overflow-hidden auth-locked">
     <section id="accessGate" aria-label="Acceso a Mercados evolutivos">
         <div class="access-brand"><img src="./logo%20nuevo.png?v=2" alt=""><h1>Mercados evolutivos</h1></div>
