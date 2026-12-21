@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>| Métricas</title>
-    <link rel="icon" type="image/png" href="./logo%20nuevo.png">
+    <title>Mercados evolutivos</title>
+    <link rel="icon" type="image/png" href="./logo%20nuevo.png?v=2">
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
@@ -136,11 +136,33 @@ body.lasso-active{user-select:none;cursor:crosshair}
 #equityChart,#sdEquity{image-rendering:auto}
 
 .algo-card{display:flex;flex-direction:column;gap:18px;min-width:0}.algo-card:nth-child(even){background:var(--row-even)}.algo-card.hidden{display:none}.algo-number{font-variant-numeric:tabular-nums;color:#a7b0bc;margin-right:4px}.algo-summary{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}.algo-summary.hidden,.algo-graphs.hidden{display:none}.algo-controls{margin:0}.algo-controls input[data-algo-input="capital"]{width:126px}.algo-controls input[data-algo-input="risk"]{width:76px}.algo-card .sd-kpi strong{display:block;overflow-wrap:anywhere}.algo-card .sd-kpi small{font-size:12px}.algo-card table{min-width:820px}.algo-card th{padding:6px}.algo-card [data-algo-status]:empty{display:none}.algo-card .sd-equity{height:clamp(280px,34vw,430px)}@media(max-width:900px){.algo-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Acceso: no mostrar el panel hasta validar la lectura privada en Firebase. */
+#accessGate{display:none}
+body.auth-locked>aside,body.auth-locked>main{visibility:hidden;pointer-events:none}
+body.auth-locked #accessGate{position:fixed;inset:0;z-index:1000000;background:#202020;color:#f8fafc;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;padding:24px;overflow:auto}
+#accessGate .access-brand{display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center}
+#accessGate .access-brand img{width:88px;height:88px;object-fit:cover;border-radius:50%}
+#accessGate h1{font-size:clamp(24px,5vw,32px);font-weight:650;letter-spacing:-.02em;margin:0}
+#accessGate .access-actions{display:flex;flex-direction:column;gap:10px;width:min(100%,300px)}
+#accessGate .access-actions :is(button,a){display:block;padding:13px 18px;border-radius:9px;border:1px solid #505050;text-align:center;color:#eee;text-decoration:none;background:#303030;font-size:15px;font-weight:500;cursor:pointer}
+#accessGate #guestLoginBtn{background:#156f60;border-color:#257f70}
+#accessGate #guestLoginBtn:disabled{opacity:.65;cursor:wait}
+#accessGate .access-actions :is(button,a):focus-visible{outline:2px solid #93c5fd;outline-offset:3px}
+#guestStatus{font-size:13px;color:#b5b8bf;text-align:center;max-width:420px}
+#guestStatus:empty{display:none}
 </style></head>
-<body class="flex h-screen overflow-hidden">
+<body class="flex h-screen overflow-hidden auth-locked">
+    <section id="accessGate" aria-label="Acceso a Mercados evolutivos">
+        <div class="access-brand"><img src="./logo%20nuevo.png?v=2" alt=""><h1>Mercados evolutivos</h1></div>
+        <div class="access-actions">
+            <button id="guestLoginBtn" type="button" onclick="cloudGuestLogin()" disabled>Iniciar sesión</button>
+            <a href="algoritmos.html">Explorar algoritmos</a>
+        </div>
+        <p id="guestStatus" role="status" aria-live="polite"></p>
+    </section>
     <aside class="w-64 bg-dark border-r border-panel flex flex-col">
         <div class="brand-row p-6 flex items-center gap-3">
-            <img src="./logo%20nuevo.png" alt="Logo de Métricas" class="w-8 h-8 rounded-full object-cover shrink-0">
+            <img src="./logo%20nuevo.png?v=2" alt="Logo de Métricas" class="w-8 h-8 rounded-full object-cover shrink-0">
             <span class="brand-label text-xl font-bold">Métricas</span>
         </div>
         <button id="navToggle" aria-label="Minimizar o ampliar menú" title="Minimizar o ampliar menú" onclick="toggleNav()">«</button><div class="theme-picker" aria-label="Tema local"><button type="button" title="Gris oscuro" aria-label="Gris oscuro" data-theme-choice="blue" style="background:#373737" onclick="setPalette('blue')"></button><button type="button" title="Verde petróleo" aria-label="Verde petróleo" data-theme-choice="teal" style="background:#206064" onclick="setPalette('teal')"></button><button type="button" title="Lavanda" aria-label="Lavanda" data-theme-choice="lavender" style="background:#776498" onclick="setPalette('lavender')"></button><button type="button" title="Rojo" aria-label="Rojo" data-theme-choice="red" style="background:#492027" onclick="setPalette('red')"></button><button type="button" title="Azul" aria-label="Azul" data-theme-choice="navy" style="background:#1a3454" onclick="setPalette('navy')"></button><button type="button" title="Naranja" aria-label="Naranja" data-theme-choice="orange" style="background:#503216" onclick="setPalette('orange')"></button><button type="button" title="Amarillo" aria-label="Amarillo" data-theme-choice="yellow" style="background:#514610" onclick="setPalette('yellow')"></button><button type="button" title="Gris claro" aria-label="Gris claro" data-theme-choice="light" style="background:#dce3e9" onclick="setPalette('light')"></button><button type="button" title="Lila claro" aria-label="Lila claro" data-theme-choice="lilac" style="background:#c7b4e7" onclick="setPalette('lilac')"></button></div><nav class="flex-1 px-4 space-y-2">
@@ -820,55 +842,24 @@ async function readReportFile(file) {
         const curveAreaPlugin={
             id:'metricasCurveArea',
             beforeDatasetsDraw(chart){
-    const combined=chart.data.datasets.findIndex(d=>d.label==='Combinada');
-    const active=(chart.canvas.id==='sdEquity'||chart.canvas.dataset.algoChart==='equity')?0:chart.$areaDataset;
-
-    const indices=[...new Set([combined,active])];
-
-    for(const index of indices){
-        if(!Number.isInteger(index)||index<0||!chart.isDatasetVisible(index))continue;
-
-        const ds=chart.data.datasets[index];
-        const meta=chart.getDatasetMeta(index);
-        const pts=meta.data;
-
-        if(!ds||pts.length<2||typeof meta.dataset?.path!=='function')continue;
-
-        const first=pts.find(p=>!p.skip);
-        const last=[...pts].reverse().find(p=>!p.skip);
-
-        if(!first||!last)continue;
-
-        let low=Infinity;
-        for(const p of ds.data)
-            if(Number.isFinite(p.y))low=Math.min(low,p.y);
-
-        if(!Number.isFinite(low))continue;
-
-        const {ctx,chartArea:a}=chart;
-        const base=chart.scales.y.getPixelForValue(low);
-
-        if(!a||!Number.isFinite(base))continue;
-
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(a.left,a.top,a.right-a.left,a.bottom-a.top);
-        ctx.clip();
-
-        ctx.beginPath();
-        meta.dataset.path(ctx);
-        ctx.lineTo(last.x,base);
-        ctx.lineTo(first.x,base);
-        ctx.closePath();
-
-        const col=typeof ds.borderColor==='string'?ds.borderColor:'#94a3b8';
-
-        ctx.fillStyle=col;
-        ctx.globalAlpha=.095;
-        ctx.fill();
-        ctx.restore();
-    }
-},
+                const combined=chart.data.datasets.findIndex(d=>d.label==='Combinada');
+                const active=(chart.canvas.id==='sdEquity'||chart.canvas.dataset.algoChart==='equity')?0:chart.$areaDataset;
+                for(const index of new Set([combined,active])){
+                if(!Number.isInteger(index)||index<0||!chart.isDatasetVisible(index))continue;
+                const ds=chart.data.datasets[index],meta=chart.getDatasetMeta(index),pts=meta.data;
+                if(!ds||pts.length<2||typeof meta.dataset?.path!=='function')continue;
+                const first=pts.find(p=>!p.skip),last=[...pts].reverse().find(p=>!p.skip);
+                if(!first||!last)continue;
+                let low=Infinity;for(const p of ds.data)if(Number.isFinite(p.y))low=Math.min(low,p.y);
+                if(!Number.isFinite(low))continue;
+                const {ctx,chartArea:a}=chart,base=chart.scales.y.getPixelForValue(low);
+                if(!a||!Number.isFinite(base))continue;
+                ctx.save();ctx.beginPath();ctx.rect(a.left,a.top,a.right-a.left,a.bottom-a.top);ctx.clip();
+                ctx.beginPath();meta.dataset.path(ctx);ctx.lineTo(last.x,base);ctx.lineTo(first.x,base);ctx.closePath();
+                const col=typeof ds.borderColor==='string'?ds.borderColor:'#94a3b8';
+                ctx.fillStyle=col;ctx.globalAlpha=.095;ctx.fill();ctx.restore();
+                }
+            },
             afterEvent(chart,args){
                 if((chart.canvas.id==='sdEquity'||chart.canvas.dataset.algoChart==='equity'))return;
                 const e=args.event,a=chart.chartArea;let index=null,best=11;
@@ -1667,13 +1658,20 @@ import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged} f
 import {getFirestore,collection,doc,getDocsFromServer,writeBatch,updateDoc,runTransaction,setDoc,deleteDoc} from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js';
 const app=initializeApp({apiKey:'AIzaSyBsVZH9Oohcr2e9Xo_j4G-lMTEXMBwQX-8',authDomain:'metricasmt5.firebaseapp.com',projectId:'metricasmt5',storageBucket:'metricasmt5.firebasestorage.app',messagingSenderId:'870250859199',appId:'1:870250859199:web:67c58c50ad6139db5bd40a'});
 const auth=getAuth(app),db=getFirestore(app),bridge=window.appBridge;
-const el=id=>document.getElementById(id);let busy=false,ready=false;
-const status=msg=>el('cloudStatus').textContent=msg;
-function controls(){const signed=!!auth.currentUser;el('loginBtn').disabled=busy;el('loginBtn').classList.toggle('hidden',signed);for(const id of ['logoutBtn','refreshBtn']){el(id).classList.toggle('hidden',!signed);el(id).disabled=busy;}el('fileInput').disabled=el('importBtn').disabled=!signed||busy||!ready;el('strategyManager').inert=busy||!ready;el('manualBtn').disabled=!signed||busy||!ready;el('backupBtn').disabled=!signed||busy||!ready;el('manNoTrade').disabled=el('manSave').disabled=el('manAdd').disabled=!signed||busy||!ready;}
+const el=id=>document.getElementById(id);let busy=false,ready=false,accessVerified=false,authResolved=false,authLoading=false,gateNotice='';
+const locked=()=>!auth.currentUser||!accessVerified;
+const status=msg=>{el('cloudStatus').textContent=msg;if(locked())el('guestStatus').textContent=gateNotice||msg;};
+function updateAccessGate(){
+ const blocked=locked();document.body.classList.toggle('auth-locked',blocked);
+ for(const node of document.querySelectorAll('body>aside,body>main'))node.inert=blocked;
+ el('guestLoginBtn').disabled=busy||!authResolved||authLoading;
+ if(!blocked)el('guestStatus').textContent='';
+}
+function controls(){updateAccessGate();const signed=!!auth.currentUser;el('loginBtn').disabled=busy;el('loginBtn').classList.toggle('hidden',signed);for(const id of ['logoutBtn','refreshBtn']){el(id).classList.toggle('hidden',!signed);el(id).disabled=busy;}el('fileInput').disabled=el('importBtn').disabled=!signed||busy||!ready;el('strategyManager').inert=busy||!ready;el('manualBtn').disabled=!signed||busy||!ready;el('backupBtn').disabled=!signed||busy||!ready;el('manNoTrade').disabled=el('manSave').disabled=el('manAdd').disabled=!signed||busy||!ready;}
 const reports=uid=>collection(db,'users',uid,'reports');
 const report=(uid,id)=>doc(reports(uid),id);
 const parts=(uid,id)=>collection(report(uid,id),'parts');
-const error=e=>{console.error(e);status('Error: '+(e.code||e.message||e));};
+const error=e=>{console.error(e);if(locked()&&(e.code==='permission-denied'||e.code==='firestore/permission-denied')){gateNotice='Esta cuenta no está autorizada para acceder a Métricas.';status(gateNotice);void signOut(auth).catch(console.error);return;}status('Error: '+(e.code||e.message||e));};
 async function run(fn){if(busy)return;busy=true;controls();try{await fn();}catch(e){error(e);}finally{busy=false;controls();}}
 // Compression is lossless; legacy reports remain readable.
 async function encodeLargeReport(json){
@@ -1696,7 +1694,7 @@ async function decodeStoredReport(chunks,encoding){
 }
 function cacheMetaKey(meta){return JSON.stringify(Object.keys(meta).sort().map(k=>[k,meta[k]]));}
 function rowFromCache(id,meta,data,old){return {...data,id,name:meta.name,color:meta.color||data.color,timeOffset:meta.timeOffset||0,notes:meta.notes||data.notes||'',dataProvider:meta.dataProvider??data.dataProvider??'',portfolioProvider:meta.portfolioProvider??'auto',hidden:!!meta.hidden,weightPct:Number.isFinite(meta.weightPct)?meta.weightPct:(Number.isFinite(data.weightPct)?data.weightPct:100),selected:selectionPreference(id,old.has(id)?old.get(id)!==false:!meta.hidden),created:meta.created,revision:meta.revision||0};}
-async function load(uid){ready=false;controls();status('Comprobando informes…');let saved=[];try{const x=await localCache(uid);if(Array.isArray(x))saved=x;}catch(e){console.warn('Caché:',e);}if(auth.currentUser?.uid!==uid)return;const old=new Map(bridge.get().map(d=>[d.id,d.selected]));if(!bridge.get().length&&saved.length){bridge.set(saved.map(x=>rowFromCache(x.id,x.meta,x.data,old)));status('Caché local · comprobando Firebase (solo lectura)');}const snap=await getDocsFromServer(reports(uid)),byId=new Map(saved.map(x=>[x.id,x])),next=[],rows=[];let reused=0;for(const entry of snap.docs){const meta=entry.data(),cached=byId.get(entry.id);let data;if(cached&&cacheMetaKey(cached.meta)===cacheMetaKey(meta)){data=cached.data;reused++;}else{const chunks=(await getDocsFromServer(parts(uid,entry.id))).docs.map(d=>d.data()).sort((a,b)=>a.index-b.index);if(chunks.length!==meta.count||chunks.some((c,i)=>c.index!==i))throw Error('Informe incompleto: '+meta.name);data=await decodeStoredReport(chunks,meta.encoding);}next.push({id:entry.id,meta,data});rows.push(rowFromCache(entry.id,meta,data,old));}if(auth.currentUser?.uid!==uid)return;rows.sort((a,b)=>a.created-b.created||a.id.localeCompare(b.id));bridge.set(rows);ready=true;let warning='';try{await localCache(uid,next);}catch(e){warning=' · caché no guardada: '+e.message;}if(auth.currentUser?.uid===uid)status(`${auth.currentUser.email} · ${rows.length} informes sincronizados · ${reused} desde caché${warning}`);}
+async function load(uid){ready=false;controls();status('Comprobando informes…');let snap;try{snap=await getDocsFromServer(reports(uid));}catch(e){if(auth.currentUser?.uid===uid&&(e.code==='permission-denied'||e.code==='firestore/permission-denied')){accessVerified=false;bridge.set([]);controls();}throw e;}if(auth.currentUser?.uid!==uid)return;let saved=[];try{const x=await localCache(uid);if(Array.isArray(x))saved=x;}catch(e){console.warn('Caché:',e);}if(auth.currentUser?.uid!==uid)return;const old=new Map(bridge.get().map(d=>[d.id,d.selected]));if(!bridge.get().length&&saved.length){bridge.set(saved.map(x=>rowFromCache(x.id,x.meta,x.data,old)));status('Caché local · comprobando Firebase (solo lectura)');}const byId=new Map(saved.map(x=>[x.id,x])),next=[],rows=[];let reused=0;for(const entry of snap.docs){const meta=entry.data(),cached=byId.get(entry.id);let data;if(cached&&cacheMetaKey(cached.meta)===cacheMetaKey(meta)){data=cached.data;reused++;}else{const chunks=(await getDocsFromServer(parts(uid,entry.id))).docs.map(d=>d.data()).sort((a,b)=>a.index-b.index);if(chunks.length!==meta.count||chunks.some((c,i)=>c.index!==i))throw Error('Informe incompleto: '+meta.name);data=await decodeStoredReport(chunks,meta.encoding);}next.push({id:entry.id,meta,data});rows.push(rowFromCache(entry.id,meta,data,old));}if(auth.currentUser?.uid!==uid)return;rows.sort((a,b)=>a.created-b.created||a.id.localeCompare(b.id));bridge.set(rows);ready=true;accessVerified=true;let warning='';try{await localCache(uid,next);}catch(e){warning=' · caché no guardada: '+e.message;}if(auth.currentUser?.uid===uid)status(`${auth.currentUser.email} · ${rows.length} informes sincronizados · ${reused} desde caché${warning}`);}
 
 window.manualUid=()=>auth.currentUser?.uid||'';
 window.cloudManualSave=async(data)=>{if(busy||!ready||!auth.currentUser)throw Error('Sin conexión disponible o sincronización en curso');busy=true;controls();try{const uid=auth.currentUser.uid,id=data.id;const clean={...data};for(const k of ['id','selected','revision','created','name','timeOffset'])delete clean[k];const json=JSON.stringify(clean),chunks=[];for(let i=0;i<json.length;i+=100000)chunks.push(json.slice(i,i+100000));if(chunks.length>20)throw Error('Sistema demasiado grande. Crea otro sistema.');const ref=report(uid,id);const revision=await runTransaction(db,async tx=>{const snap=await tx.get(ref);const old=snap.exists()?snap.data():null;if((old?.revision||0)!==(data.revision||0)||(!old&&data.revision))throw Error('El sistema cambió en otro dispositivo. Sincroniza antes de guardar.');if(old&&data.revision===0)throw Error('Identificador ya existente');const meta={name:data.name,color:old?.color||data.color||bridge.colors[0],timeOffset:data.timeOffset||0,notes:data.notes||old?.notes||'',dataProvider:old?.dataProvider??data.dataProvider??'',hidden:!!(data.hidden??old?.hidden),weightPct:Number.isFinite(data.weightPct)?data.weightPct:(Number.isFinite(old?.weightPct)?old.weightPct:100),count:chunks.length,created:data.created||Date.now(),revision:(old?.revision||0)+1};chunks.forEach((text,index)=>tx.set(doc(parts(uid,id),String(index)),{index,text}));for(let i=chunks.length;i<(old?.count||0);i++)tx.delete(doc(parts(uid,id),String(i)));tx.set(ref,meta);return meta.revision;});if(auth.currentUser?.uid!==uid)throw Error('La sesión cambió');const next={...data,revision,selected:data.selected!==false};bridge.set([...bridge.get().filter(d=>d.id!==id),next].sort((a,b)=>a.created-b.created||a.id.localeCompare(b.id)));status('Registro manual guardado en Firebase');return next;}finally{busy=false;controls();}};
@@ -1720,9 +1718,25 @@ window.publicManage=()=>run(async()=>{
 });
 
 window.cloudLogin=()=>run(async()=>{await signInWithPopup(auth,new GoogleAuthProvider());});
+window.cloudGuestLogin=()=>{
+ gateNotice='';el('guestStatus').textContent='';
+ if(auth.currentUser){window.cloudRefresh();}else window.cloudLogin();
+};
 window.cloudLogout=()=>run(async()=>{closeManual();await signOut(auth);});
 window.cloudRefresh=()=>run(async()=>{if(auth.currentUser){await load(auth.currentUser.uid);void syncLan();}});
-onAuthStateChanged(auth,async user=>{closeManual();M('backupBackdrop').classList.remove('open');ready=false;bridge.set([]);controls();if(!user){status('Inicia sesión con Google para importar y recuperar tus informes.');return;}try{await load(user.uid);void syncLan();}catch(e){error(e);}finally{controls();}});
+onAuthStateChanged(auth,async user=>{
+ accessVerified=false;authResolved=true;authLoading=!!user;ready=false;controls();
+ closeManual();M('backupBackdrop').classList.remove('open');bridge.set([]);
+ if(!user){el('cloudStatus').textContent='Inicia sesión con Google para importar y recuperar tus informes.';el('guestStatus').textContent=gateNotice;controls();return;}
+ try{await load(user.uid);if(auth.currentUser?.uid===user.uid&&ready)void syncLan();}
+ catch(e){
+  if(auth.currentUser?.uid!==user.uid)return;
+  if(e.code==='permission-denied'||e.code==='firestore/permission-denied'){
+   gateNotice='Esta cuenta no está autorizada para acceder a Métricas.';accessVerified=false;ready=false;bridge.set([]);el('guestStatus').textContent=gateNotice;
+   try{await signOut(auth);}catch(err){console.error(err);}
+  }else error(e);
+ }finally{authLoading=false;controls();}
+});
 window.cloudImport=files=>run(async()=>{
  const uid=auth.currentUser?.uid;if(!uid||!ready)return;const messages=[];
  // Refresh before matching, so an older local snapshot cannot cause an accidental duplicate.
