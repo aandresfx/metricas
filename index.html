@@ -820,7 +820,7 @@ async function readReportFile(file) {
         const curveAreaPlugin={
             id:'metricasCurveArea',
             beforeDatasetsDraw(chart){
-                const index=(chart.canvas.id==='sdEquity'||chart.canvas.dataset.algoChart==='equity')?0:chart.$areaDataset;
+                const combined=chart.data.datasets.findIndex(d=>d.label==='Combinada'); const active=(chart.canvas.id==='sdEquity'||chart.canvas.dataset.algoChart==='equity')?0:chart.$areaDataset; const indices=[...new Set([combined,active])]; indices.forEach(index=>{
                 if(!Number.isInteger(index)||!chart.isDatasetVisible(index))return;
                 const ds=chart.data.datasets[index],meta=chart.getDatasetMeta(index),pts=meta.data;
                 if(!ds||pts.length<2||typeof meta.dataset?.path!=='function')return;
