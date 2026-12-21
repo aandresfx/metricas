@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>🧠 Métricas</title>
+    <title>Mercados evolutivos</title>
+    <link rel="icon" type="image/png" href="./logo%20nuevo.png">
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
@@ -134,7 +135,7 @@ body.lasso-active{user-select:none;cursor:crosshair}
 .cal-tooltip{max-height:calc(100vh - 24px);overflow:hidden;pointer-events:none!important;transition:none!important}
 #equityChart,#sdEquity{image-rendering:auto}
 
-.algo-card{display:flex;flex-direction:column;gap:18px;min-width:0}.algo-card.hidden{display:none}.algo-number{font-variant-numeric:tabular-nums;color:#a7b0bc;margin-right:4px}.algo-summary{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}.algo-summary.hidden,.algo-graphs.hidden{display:none}.algo-controls{margin:0}.algo-controls input[data-algo-input="capital"]{width:126px}.algo-controls input[data-algo-input="risk"]{width:76px}.algo-card .sd-kpi strong{display:block;overflow-wrap:anywhere}.algo-card .sd-kpi small{font-size:12px}.algo-card table{min-width:820px}.algo-card th{padding:6px}.algo-card [data-algo-status]:empty{display:none}.algo-card .sd-equity{height:clamp(280px,34vw,430px)}@media(max-width:900px){.algo-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.algo-card{display:flex;flex-direction:column;gap:18px;min-width:0}.algo-card:nth-child(even){background:var(--row-even)}.algo-card.hidden{display:none}.algo-number{font-variant-numeric:tabular-nums;color:#a7b0bc;margin-right:4px}.algo-summary{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}.algo-summary.hidden,.algo-graphs.hidden{display:none}.algo-controls{margin:0}.algo-controls input[data-algo-input="capital"]{width:126px}.algo-controls input[data-algo-input="risk"]{width:76px}.algo-card .sd-kpi strong{display:block;overflow-wrap:anywhere}.algo-card .sd-kpi small{font-size:12px}.algo-card table{min-width:820px}.algo-card th{padding:6px}.algo-card [data-algo-status]:empty{display:none}.algo-card .sd-equity{height:clamp(280px,34vw,430px)}@media(max-width:900px){.algo-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style></head>
 <body class="flex h-screen overflow-hidden">
     <aside class="w-64 bg-dark border-r border-panel flex flex-col">
@@ -388,7 +389,7 @@ body.lasso-active{user-select:none;cursor:crosshair}
         const VIEWS = { dashboard: 'dashboard', algorithms:'view-algorithms', trades: 'view-trades', correlation: 'view-correlation', projection: 'view-projection', exams:'view-exams' };
         const colors = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6'];
         const systemColor = d => /^#[0-9a-f]{6}$/i.test(d.color||'') ? d.color : colors[0];
-        const formatCurrency = (val) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(val);
+        const formatCurrency = (val) => (v=>(v<0?'-':'')+'$'+Math.abs(v).toLocaleString('es-AR',{maximumFractionDigits:0}))(val);
 
         document.getElementById('fileInput').addEventListener('change', async e=>{
             const files=[...e.target.files]; e.target.value=''; if(!files.length)return;
@@ -638,7 +639,7 @@ async function readReportFile(file) {
             const colTot = Array.from({ length: 12 }, (_, i) => years.some(y => by[y][i] !== null) ? sum(years.map(y => by[y][i])) : null);
             const grand = sum(colTot);
             const max = Math.max(1, ...years.flatMap(y => by[y].filter(v => v !== null).map(Math.abs)));
-            const money = v => (v >= 0 ? '+' : '-') + new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(Math.abs(v));
+            const money = v => (v >= 0 ? '+' : '-') + (v=>(v<0?'-':'')+'$'+Math.abs(v).toLocaleString('es-AR',{maximumFractionDigits:0}))(Math.abs(v));
             const cell = (v, big, year, month) => {
                 if (v === null) return '<td class="px-3 py-3 text-gray-600" style="background:var(--surface-nav)">–</td>';
                 const a = (0.1 + 0.3 * Math.min(1, Math.abs(v) / (big || max))).toFixed(2);
@@ -705,7 +706,7 @@ async function readReportFile(file) {
             const daysInMonth = new Date(calendarYear, calendarMonth + 1, 0).getDate();
             const mondayOffset = (firstDay.getDay() + 6) % 7;
             const today = new Date();
-            const money = value => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
+            const money = value => (v=>(v<0?'-':'')+'$'+Math.abs(v).toLocaleString('es-AR',{maximumFractionDigits:0}))(value);
             const color = value => value >= 0 ? 'text-emerald-400' : 'text-red-400';
 
             document.getElementById('calendarTitle').textContent = `${monthNames[calendarMonth]} ${calendarYear}`;
@@ -810,6 +811,7 @@ async function readReportFile(file) {
             scale.ticks=ticks;
         }
         function curvePixelRatio(){return Math.min(4,Math.max(3,window.devicePixelRatio||1));}
+        function anchorCurve(data,group){if(!data.length)return;const starts=group.map(d=>Date.parse(coverage(d).first.replace(/\./g,'-')+'T00:00:00Z')).filter(Number.isFinite);const start=Math.min(data[0].x-1,...starts);data.unshift({x:start,y:0});}
         function curveYearBounds(first,last){
             if(!Number.isFinite(first)||!Number.isFinite(last))return {};
             return {min:Date.UTC(new Date(first).getUTCFullYear(),0,1),max:Date.UTC(new Date(last).getUTCFullYear()+1,0,1)};
@@ -865,16 +867,16 @@ async function readReportFile(file) {
             function add(label,group,color,base){
                 const rows=curveRows(group);
                 const data=rows.map(r=>({x:stamp(r.time),y:pct?(base>0?r.acc/base*100:null):r.acc})).filter(r=>Number.isFinite(r.x));
-                if(data.length)data.unshift({x:data[0].x,y:0});
+                anchorCurve(data,group);
                 datasets.push({label,data,borderColor:color,pointRadius:0,borderWidth:1.25,borderCapStyle:'round',borderJoinStyle:'round',stepped:'after',tension:0,fill:false});
             }
             if(mode!=='combined')ds.forEach(d=>add(nameOf(d),[d],systemColor(d),d.initial));
             if(mode!=='individual'&&(ds.length>1||mode==='combined'))add('Combinada',ds,'#f8fafc',capitalBase(ds));
             const canvas=document.getElementById('equityChart');
             if(equityChart)equityChart.destroy();
-            const first=times.length?stamp(times[0]):Date.now(), last=times.length?stamp(times[times.length-1]):first;
+            const first=Math.min(...datasets.filter(d=>d.data.length).map(d=>d.data[0].x)), last=times.length?stamp(times[times.length-1]):first;
             const {min,max}=curveYearBounds(first,last);
-            const chart=new Chart(canvas,{type:'line',data:{datasets},plugins:[curveAreaPlugin],options:{responsive:true,maintainAspectRatio:false,devicePixelRatio:curvePixelRatio(),animation:false,normalized:false,parsing:false,interaction:{mode:'nearest',intersect:false},plugins:{legend:{labels:{color:'#94a3b8'}},tooltip:{callbacks:{title:items=>items.length?new Date(items[0].parsed.x).toISOString().slice(0,19).replace('T',' '):''}}},scales:{x:{type:'linear',min,max,afterBuildTicks:semesterTicks,ticks:{autoSkip:false,maxRotation:0,minRotation:0,color:'#94a3b8',callback:v=>new Date(v).getUTCMonth()===0?String(new Date(v).getUTCFullYear()):''},grid:{color:ctx=>new Date(ctx.tick.value).getUTCMonth()===6?'rgba(148,163,184,.09)':'rgba(148,163,184,.20)',lineWidth:1}},y:{ticks:{color:'#94a3b8',callback:v=>pct?v+'%':formatCurrency(v)},grid:{color:'#1e293b'}}}}});
+            const chart=new Chart(canvas,{type:'line',data:{datasets},plugins:[curveAreaPlugin],options:{responsive:true,maintainAspectRatio:false,devicePixelRatio:curvePixelRatio(),animation:false,normalized:false,parsing:false,interaction:{mode:'nearest',intersect:false},plugins:{legend:{labels:{color:'#94a3b8'}},tooltip:{callbacks:{title:items=>items.length?new Date(items[0].parsed.x).toISOString().slice(0,19).replace('T',' '):'',label:c=>c.dataset.label+': '+(pct?c.parsed.y.toFixed(2)+'%':formatCurrency(c.parsed.y))}}},scales:{x:{type:'linear',min,max,afterBuildTicks:semesterTicks,ticks:{autoSkip:false,maxRotation:0,minRotation:0,color:'#94a3b8',callback:v=>new Date(v).getUTCMonth()===0?String(new Date(v).getUTCFullYear()):''},grid:{color:ctx=>new Date(ctx.tick.value).getUTCMonth()===6?'rgba(148,163,184,.09)':'rgba(148,163,184,.20)',lineWidth:1}},y:{ticks:{color:'#94a3b8',callback:v=>pct?v+'%':formatCurrency(v)},grid:{color:'#1e293b'}}}}});
             equityChart=chart;
         }
         const extraPeriodCharts = {};
@@ -1375,7 +1377,7 @@ async function readReportFile(file) {
             for(const card of algoCards.values())algoDestroyCharts(card);
             algoCards.clear();M('algoList').replaceChildren();
         }
-        function algoCapitalFormat(n){return '$'+Number(n).toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2});}
+        function algoCapitalFormat(n){return '$'+Number(n).toLocaleString('es-AR',{maximumFractionDigits:0});}
 function algoInputNumber(s){s=String(s).trim().replace(/^\$\s*/,'');if(!s)return NaN;if(/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(s))s=s.replace(/\./g,'');if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');return /^\d+(\.\d+)?$/.test(s)?Number(s):NaN;}
 function renderAlgoCatalog(){
             clearAlgoCatalog();
@@ -1424,7 +1426,7 @@ function renderAlgoCatalog(){
             kpis.innerHTML=[['Beneficio neto',amount(st.net),sign(st.net)],['Retorno',sdMetric(st.net/d.initial*100)+'%',sign(st.net)],['Inversiones',st.n],['Acierto',st.n?sdMetric(win/st.n*100)+'%':'—'],['Factor de beneficio',sdMetric(st.pf),st.pf>1?'text-success':st.pf<1&&st.pf!==null?'text-danger':''],['Drawdown de balance',fmt(st.dd),st.dd>0?'text-danger':''],['Calmar',rs.calmar,sign(Number(rs.calmar))],['Factor de recuperación',sdMetric(st.recovery),sign(st.recovery)]].map(x=>item(...x)).join('');
             const years=[...a.yearly.keys()].sort(),total=Array(12).fill(null);
             const sum=xs=>xs.reduce((v,x)=>v+(x||0),0);
-            const money=v=>(v>=0?'+':'-')+new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(Math.abs(v));
+            const money=v=>(v>=0?'+':'-')+(v=>(v<0?'-':'')+'$'+Math.abs(v).toLocaleString('es-AR',{maximumFractionDigits:0}))(Math.abs(v));
             const cell=(v,isTotal=false,y,mo)=>{if(v===null)return '<td class="cal-cell cal-empty">—</td>';const bg=isTotal?(v>=0?'#d1d5db':'#475569'):heatColor(v,d.initial),fg=isTotal?(v>=0?'#111827':'#fff'):heatText(bg),kind=isTotal?'cal-neutral':v>=0?'cal-positive':'cal-negative';return `<td class="cal-cell ${kind} yearly-cell ${isTotal?'':'month-cell'}" ${isTotal?'':`data-calendar-year="${y}" data-calendar-month="${mo}" tabindex="0"`} style="background-color:${bg};color:${fg}"><div class="font-bold">${money(v)}</div><div class="pct">${v>=0?'+':''}${(v/d.initial*100).toFixed(2)}%</div></td>`;};
             calendar.innerHTML=years.length?'<thead><tr><th>Año</th>'+monthNames.map(m=>'<th>'+m+'</th>').join('')+'<th>Total</th></tr></thead><tbody>'+years.map(y=>{const row=monthNames.map((_,i)=>a.monthly.get(y+'.'+String(i+1).padStart(2,'0'))??null);row.forEach((v,i)=>{if(v!==null)total[i]=(total[i]||0)+v;});return '<tr><th>'+y+'</th>'+row.map((v,i)=>cell(v,false,y,i)).join('')+cell(sum(row),true)+'</tr>';}).join('')+'<tr><th>Total</th>'+total.map(v=>cell(v,true)).join('')+cell(sum(total),true)+'</tr></tbody>':'<tbody><tr><td>Sin inversiones registradas.</td></tr></tbody>';
             if(redraw&&(hadCharts||!algoObserver||graphs.getBoundingClientRect().top<innerHeight+650&&graphs.getBoundingClientRect().bottom>-650))drawAlgoCharts(card);
@@ -1435,7 +1437,7 @@ function renderAlgoCatalog(){
             const scale=v=>p.unit==='%'?v/d.initial*100:v,fmt=v=>p.unit==='%'?sdMetric(v)+'%':formatCurrency(v);
             const common={responsive:true,maintainAspectRatio:false,animation:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>fmt(c.parsed.y)}}},scales:{x:{ticks:{color:'#a7b0bc',maxTicksLimit:14},grid:{color:'#8882'}},y:{ticks:{color:'#a7b0bc',callback:fmt},grid:{color:'#8882'}}}};
             const canvas=k=>el.querySelector('[data-algo-chart="'+k+'"]');
-            const points=rows.map(z=>({x:Date.parse(z.time.replace(/\./g,'-').replace(' ','T')+'Z'),y:scale(z.acc)})).filter(z=>Number.isFinite(z.x));if(points.length)points.unshift({x:points[0].x,y:0});
+            const points=rows.map(z=>({x:Date.parse(z.time.replace(/\./g,'-').replace(' ','T')+'Z'),y:scale(z.acc)})).filter(z=>Number.isFinite(z.x));anchorCurve(points,[d]);
             card.charts.push(new Chart(canvas('equity'),{type:'line',data:{datasets:[{data:points,borderColor:systemColor(raw),borderWidth:1.25,borderCapStyle:'round',borderJoinStyle:'round',pointRadius:0,stepped:'after',tension:0}]},plugins:[curveAreaPlugin],options:{...common,devicePixelRatio:curvePixelRatio(),parsing:false,scales:{...common.scales,x:{type:'linear',...curveYearBounds(points[0]?.x,points.at(-1)?.x),afterBuildTicks:semesterTicks,ticks:{color:'#a7b0bc',autoSkip:false,maxRotation:0,minRotation:0,callback:v=>new Date(v).getUTCMonth()===0?String(new Date(v).getUTCFullYear()):''},grid:{color:ctx=>new Date(ctx.tick.value).getUTCMonth()===6?'#8881':'#8883'}}},plugins:{...common.plugins,tooltip:{callbacks:{title:items=>items.length?new Date(items[0].parsed.x).toISOString().slice(0,10):'',label:c=>fmt(c.parsed.y)}}}}}));
             const years=[...a.yearly.keys()].sort();
             for(const [id,labels,values] of [['weekday',['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'],a.weekday],['monthly',['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'],a.monthOfYear],['yearly',years,years.map(y=>a.yearly.get(y))]])card.charts.push(new Chart(canvas(id),{type:'bar',data:{labels,datasets:[{data:values.map(scale),backgroundColor:values.map(v=>v>=0?'#10b981':'#ef4444'),borderRadius:2}]},options:common}));
@@ -1453,7 +1455,7 @@ function renderAlgoCatalog(){
           if(raw.manual)renderEvidence(raw,r);M('sdTitle').textContent=nameOf(raw);M('sdPeriod').textContent=(raw.manual?'Discrecional':'Algorítmico')+' · '+systemPeriod(effectiveReport(raw))+(raw.manual?'':' · '+(d.dataProvider||'Principal'));const rs=riskStats({...d,maxDrawdown:st.dd,netProfit:st.net});
           const kpis=[['Beneficio neto',formatCurrency(st.net)],['Retorno',base>0?sdMetric(st.net/base*100)+'%':'—'],['Inversiones',st.n],['Acierto',st.n?sdMetric(wins/st.n*100)+'%':'—'],['Factor de beneficio',sdMetric(st.pf)],['Drawdown de balance',formatCurrency(st.dd)],['Calmar',rs.calmar],['Factor de recuperación',sdMetric(st.recovery)],['Beneficio esperado',st.n?formatCurrency(sumField(d.trades,'net')/st.n):'—'],['Puntaje individual',ratingFor(raw,loadedData.indexOf(raw)).individualText],['Puntaje portafolio',ratingFor(raw,loadedData.indexOf(raw)).portfolioText],['Puntaje exámenes',ratingFor(raw,loadedData.indexOf(raw)).exam.text]];M('sdExamInfo').textContent=ratingFor(raw,loadedData.indexOf(raw)).exam.detail;M('sdKpis').innerHTML=kpis.map(([n,v])=>`<div class="sd-kpi"><small>${n}</small><strong>${v}</strong></div>`).join('');
           const common={responsive:true,maintainAspectRatio:false,animation:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>fmt(c.parsed.y)}}},scales:{x:{ticks:{color:'#a7b0bc',maxTicksLimit:14},grid:{color:'#8882'}},y:{ticks:{color:'#a7b0bc',callback:fmt},grid:{color:'#8882'}}}};
-          const points=rows.map(z=>({x:Date.parse(z.time.replace(/\./g,'-').replace(' ','T')+'Z'),y:scale(z.acc)})).filter(z=>Number.isFinite(z.x));if(points.length)points.unshift({x:points[0].x,y:0});sdCharts.push(new Chart(M('sdEquity'),{type:'line',data:{datasets:[{data:points,borderColor:systemColor(raw),borderWidth:1.25,borderCapStyle:'round',borderJoinStyle:'round',pointRadius:0,stepped:'after',tension:0}]},plugins:[curveAreaPlugin],options:{...common,devicePixelRatio:curvePixelRatio(),parsing:false,scales:{...common.scales,x:{type:'linear',...curveYearBounds(points[0]?.x,points.at(-1)?.x),afterBuildTicks:semesterTicks,ticks:{color:'#a7b0bc',autoSkip:false,maxRotation:0,minRotation:0,callback:v=>new Date(v).getUTCMonth()===0?String(new Date(v).getUTCFullYear()):''},grid:{color:ctx=>new Date(ctx.tick.value).getUTCMonth()===6?'#8881':'#8883'}}},plugins:{...common.plugins,tooltip:{callbacks:{title:a=>new Date(a[0].parsed.x).toISOString().slice(0,10),label:c=>fmt(c.parsed.y)}}}}}));
+          const points=rows.map(z=>({x:Date.parse(z.time.replace(/\./g,'-').replace(' ','T')+'Z'),y:scale(z.acc)})).filter(z=>Number.isFinite(z.x));anchorCurve(points,[d]);sdCharts.push(new Chart(M('sdEquity'),{type:'line',data:{datasets:[{data:points,borderColor:systemColor(raw),borderWidth:1.25,borderCapStyle:'round',borderJoinStyle:'round',pointRadius:0,stepped:'after',tension:0}]},plugins:[curveAreaPlugin],options:{...common,devicePixelRatio:curvePixelRatio(),parsing:false,scales:{...common.scales,x:{type:'linear',...curveYearBounds(points[0]?.x,points.at(-1)?.x),afterBuildTicks:semesterTicks,ticks:{color:'#a7b0bc',autoSkip:false,maxRotation:0,minRotation:0,callback:v=>new Date(v).getUTCMonth()===0?String(new Date(v).getUTCFullYear()):''},grid:{color:ctx=>new Date(ctx.tick.value).getUTCMonth()===6?'#8881':'#8883'}}},plugins:{...common.plugins,tooltip:{callbacks:{title:a=>new Date(a[0].parsed.x).toISOString().slice(0,10),label:c=>fmt(c.parsed.y)}}}}}));
           const days=Array(7).fill(0),months=Array(12).fill(0),years=new Map(),matrix=new Map();for(const t of d.trades){const m=String(t.closeTime||'').match(/^(\d{4})\.(\d{2})\.(\d{2})/);if(!m)continue;const y=+m[1],mo=+m[2]-1,dt=new Date(Date.UTC(y,mo,+m[3]));days[(dt.getUTCDay()+6)%7]+=t.net;months[mo]+=t.net;years.set(y,(years.get(y)||0)+t.net);if(!matrix.has(y))matrix.set(y,Array(12).fill(null));const a=matrix.get(y);a[mo]=(a[mo]||0)+t.net;}
           for(const rev of reviewRows(d)){const m=String(rev.date||'').match(/^(\d{4})[-.](\d{2})/);if(!m)continue;const y=+m[1],mo=+m[2]-1;if(!matrix.has(y))matrix.set(y,Array(12).fill(null));const a=matrix.get(y);if(a[mo]===null)a[mo]=0;}
           const names=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'],ys=[...years.keys()].sort((a,b)=>a-b);for(const [id,l,v] of [['sdDay',['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'],days],['sdMonth',names,months],['sdYear',ys,ys.map(y=>years.get(y))]])sdCharts.push(new Chart(M(id),{type:'bar',data:{labels:l,datasets:[{data:v.map(scale),backgroundColor:v.map(n=>n>=0?'#10b981':'#ef4444'),borderRadius:2}]},options:common}));
@@ -1521,7 +1523,7 @@ function renderAlgoCatalog(){
             const original=capitalBase(ds);if(!(original>0)){M('compareMonthly').innerHTML='<tr><td>Capital original no disponible.</td></tr>';return;}
             for(const d of ds){for(const t of d.trades){const m=String(t.closeTime||'').match(/^(\d{4})\.(\d{2})/);if(!m||+m[1]<from||+m[1]>to)continue;const row=by[m[1]]||=(Array(12).fill(null));row[+m[2]-1]=(row[+m[2]-1]||0)+t.net*base/original;}for(const r of reviewRows(d)){const [y,m]=r.date.split('-').map(Number);if(y<from||y>to)continue;const row=by[y]||=(Array(12).fill(null));if(row[m-1]===null)row[m-1]=0;}}
             const years=Object.keys(by).sort();if(!years.length){M('compareMonthly').innerHTML='<tr><td>No hay inversiones en el período seleccionado.</td></tr>';return;}const sum=a=>a.reduce((n,v)=>n+(v||0),0),totals=Array.from({length:12},(_,i)=>years.some(y=>by[y][i]!==null)?sum(years.map(y=>by[y][i])):null);
-            const fmt=v=>(v>=0?'+':'-')+new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(Math.abs(v));
+            const fmt=v=>(v>=0?'+':'-')+(v=>(v<0?'-':'')+'$'+Math.abs(v).toLocaleString('es-AR',{maximumFractionDigits:0}))(Math.abs(v));
             const cell=(v,total=false,y,m)=>{if(v===null)return '<td class="cal-cell cal-empty">—</td>';const bg=total?(v>=0?'#d1d5db':'#475569'):heatColor(v,base),color=total?(v>=0?'#111827':'#ffffff'):heatText(bg),kind=total?'cal-neutral':(v>=0?'cal-positive':'cal-negative');const attrs=(!total&&y!==undefined)?`class="cal-cell ${kind} month-cell yearly-cell" data-calendar-year="${y}" data-calendar-month="${m}"`:`class="cal-cell ${kind} yearly-cell"`;return `<td ${attrs} style="background-color:${bg};color:${color}"><div class="font-bold">${fmt(v)}</div><div class="pct">${v>=0?'+':''}${(v/base*100).toFixed(2)}%</div></td>`;};
             M('compareMonthly').innerHTML='<tr class="text-sm text-gray-300 uppercase"><th class="py-2">Año</th>'+['ENE','FEB','MAR','ABR','MAY','JUN','JUL','AGO','SEP','OCT','NOV','DIC','TOTAL'].map(m=>`<th class="py-2">${m}</th>`).join('')+'</tr>'+years.map(y=>`<tr><th class="px-2 text-white">${y}</th>${by[y].map((v,j)=>cell(v,false,y,j)).join('')}${cell(sum(by[y]),true)}</tr>`).join('')+`<tr><th class="px-2 text-white">Total</th>${totals.map(v=>cell(v,true)).join('')}${cell(sum(totals),true)}</tr>`;
         }
@@ -1534,7 +1536,7 @@ function renderAlgoCatalog(){
               const by={};for(const t of d.trades){const m=String(t.closeTime||'').match(/^(\d{4})\.(\d{2})/);if(!m||+m[1]<from||+m[1]>to)continue;const row=by[m[1]]||=Array(12).fill(null);row[+m[2]-1]=(row[+m[2]-1]||0)+t.net;}
               for(const r of reviewRows(d)){const [y,m]=r.date.split('-');if(+y<from||+y>to)continue;const row=by[y]||=Array(12).fill(null);if(row[+m-1]===null)row[+m-1]=0;}
               const years=Object.keys(by).sort(),i=loadedData.findIndex(x=>x.id===d.id),base=d.initial,totals=monthNames.map((_,j)=>years.some(y=>by[y][j]!==null)?sum(years.map(y=>by[y][j])):null);
-              const cell=(v,total=false,y,m)=>{if(v===null)return '<td class="cal-cell cal-empty">—</td>';const bg=total?v>=0?'#d1d5db':'#475569':heatColor(v,base),fg=total?v>=0?'#111827':'#fff':heatText(bg),kind=total?'cal-neutral':(v>=0?'cal-positive':'cal-negative');const money=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(v);if(total)return `<td class="cal-cell ${kind} yearly-cell" style="background-color:${bg};color:${fg}"><div class="font-bold">${v>=0?'+':''}${money}</div><div class="pct">${base>0?(v>=0?'+':'')+(100*v/base).toFixed(2)+'%':'—'}</div></td>`;return `<td class="cal-cell ${kind} month-cell yearly-cell" data-calendar-year="${y}" data-calendar-month="${m}" data-system-id="${escapeHtml(d.id)}" style="background-color:${bg};color:${fg}"><button type="button" style="width:100%;background:transparent;border:0;color:inherit;cursor:pointer" onclick="openSystemDetail(${i});sdOpenMonth(${y},${m})"><div class="font-bold">${v>=0?'+':''}${money}</div><div class="pct">${base>0?(v>=0?'+':'')+(100*v/base).toFixed(2)+'%':'—'}</div></button></td>`;};
+              const cell=(v,total=false,y,m)=>{if(v===null)return '<td class="cal-cell cal-empty">—</td>';const bg=total?v>=0?'#d1d5db':'#475569':heatColor(v,base),fg=total?v>=0?'#111827':'#fff':heatText(bg),kind=total?'cal-neutral':(v>=0?'cal-positive':'cal-negative');const money=(v=>(v<0?'-':'')+'$'+Math.abs(v).toLocaleString('es-AR',{maximumFractionDigits:0}))(v);if(total)return `<td class="cal-cell ${kind} yearly-cell" style="background-color:${bg};color:${fg}"><div class="font-bold">${v>=0?'+':''}${money}</div><div class="pct">${base>0?(v>=0?'+':'')+(100*v/base).toFixed(2)+'%':'—'}</div></td>`;return `<td class="cal-cell ${kind} month-cell yearly-cell" data-calendar-year="${y}" data-calendar-month="${m}" data-system-id="${escapeHtml(d.id)}" style="background-color:${bg};color:${fg}"><button type="button" style="width:100%;background:transparent;border:0;color:inherit;cursor:pointer" onclick="openSystemDetail(${i});sdOpenMonth(${y},${m})"><div class="font-bold">${v>=0?'+':''}${money}</div><div class="pct">${base>0?(v>=0?'+':'')+(100*v/base).toFixed(2)+'%':'—'}</div></button></td>`;};
               return `<section class="glass-panel p-5 overflow-x-auto"><h3 class="font-semibold mb-3"><span style="color:${systemColor(d)}">●</span> ${escapeHtml(nameOf(d))} · ${weightFactor(d)}%</h3>${years.length?'<table class="w-full text-center text-sm border-separate" style="border-spacing:2px"><tr><th>Año</th>'+monthNames.map(m=>'<th>'+m+'</th>').join('')+'<th>Total</th></tr>'+years.map(y=>'<tr><th>'+y+'</th>'+by[y].map((v,j)=>cell(v,false,y,j)).join('')+cell(sum(by[y]),true)+'</tr>').join('')+'<tr><th>Total</th>'+totals.map(v=>cell(v,true)).join('')+cell(sum(totals),true)+'</tr></table>':'<p class="text-sm text-gray-400">Sin registros en el período.</p>'}</section>`;
             }).join('');
         }
@@ -1767,7 +1769,7 @@ try{
     const MONTHS={ene:0,feb:1,mar:2,abr:3,may:4,jun:5,jul:6,ago:7,sep:8,oct:9,nov:10,dic:11,enero:0,febrero:1,marzo:2,abril:3,mayo:4,junio:5,julio:6,agosto:7,septiembre:8,setiembre:8,octubre:9,noviembre:10,diciembre:11};
     let tip,showT=null,curCell=null,pendingCell=null,lastPoint=null;
     const ensureTip=()=>{ if(!tip){tip=document.createElement('div');tip.className='cal-tooltip';document.body.appendChild(tip);} return tip; };
-    const money=v=>(v>=0?'+':'-')+new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(Math.abs(v));
+    const money=v=>(v>=0?'+':'-')+(v=>(v<0?'-':'')+'$'+Math.abs(v).toLocaleString('es-AR',{maximumFractionDigits:0}))(Math.abs(v));
     const cls=v=>v>=0?'tt-pos':'tt-neg';
     const pickCell=t=>t?.closest?.('.month-cell,[data-calendar-year]')||null;
     function ymFromCell(cell){
