@@ -41,7 +41,12 @@ article:nth-child(even){background:#252525}.brand{display:flex;align-items:cente
   #catalog article .bars,#portfolio article .bars{grid-template-columns:repeat(3,minmax(0,1fr))}
   #catalog article .cards,#portfolio article .cards{grid-template-columns:repeat(5,minmax(0,1fr))}
   #catalog article .scroll,#portfolio article .scroll{overflow:visible}
-  article table{min-width:850px;width:100%}
+  article table{min-width:0;width:100%;table-layout:fixed;border-spacing:2px}
+  article table th:first-child{width:6%}
+  article table th:last-child{width:9%}
+  article table .cal-cell{padding:6px 1px;font-size:12px;overflow-wrap:anywhere}
+  article table .cal-cell .pct{font-size:11px}
+  article .chart{width:100%;min-width:0;position:relative}
   #fitMode{display:inline-block}
   html[data-catalog-zoom="large"] #catalog,html[data-catalog-zoom="large"] #portfolio{overflow-x:auto}
   html[data-catalog-zoom="large"] #catalog article,html[data-catalog-zoom="large"] #portfolio article{zoom:1}
@@ -63,18 +68,24 @@ const entries=new Map(),active=new Set();
 const portfolioRoot=document.querySelector('#portfolio'),switches=document.querySelector('#switches');
 const portfolioControls={base:100000,unit:'USD'};
 const fitMode=document.querySelector('#fitMode'),main=document.querySelector('main'),mq=matchMedia('(max-width:820px)');
+function resizeEquityCharts(){
+    for(const canvas of document.querySelectorAll(".equity-chart canvas")){
+        const chart=Chart.getChart(canvas),box=canvas.parentElement;
+        if(chart&&box.clientWidth&&box.clientHeight)chart.resize(box.clientWidth,box.clientHeight);
+    }
+}
 function fitCatalog(){
     if(!mq.matches){document.documentElement.style.removeProperty('--mobile-fit');return;}
     const width=main.clientWidth-parseFloat(getComputedStyle(main).paddingLeft)-parseFloat(getComputedStyle(main).paddingRight);
     document.documentElement.style.setProperty('--mobile-fit',String(Math.min(1,Math.max(.1,width/900))));
 }
-fitCatalog();window.addEventListener('resize',fitCatalog,{passive:true});
+fitCatalog();window.addEventListener('resize',()=>{fitCatalog();requestAnimationFrame(resizeEquityCharts);},{passive:true});
 fitMode.addEventListener('click',()=>{
     const large=document.documentElement.dataset.catalogZoom!=='large';
     document.documentElement.dataset.catalogZoom=large?'large':'fit';
     fitMode.textContent=large?'Encajar':'Ampliar';fitMode.setAttribute('aria-pressed',String(large));
     // Recalculate the chart containers after the zoom switch.
-    requestAnimationFrame(()=>{for(const canvas of document.querySelectorAll('canvas'))Chart.getChart(canvas)?.resize();});
+    requestAnimationFrame(()=>{for(const canvas of document.querySelectorAll('canvas'))Chart.getChart(canvas)?.resize();resizeEquityCharts();});
 });
 const colorOf=d=>/^#[0-9a-f]{6}$/i.test(d.color)?d.color:'#24c9a0';
 let portfolioPanel=null;
@@ -103,7 +114,7 @@ function calculate(trades,first,last,base,f,mergeTimes=false){
 }
 function makePanel(d,trades,{parent=root,isPortfolio=false,onRisk,onSelection,key}={}){
     const el=document.createElement('article');
-    el.innerHTML=`<header><div><h2></h2><small class="period"></small></div><div><label>Capital <input class="capital" type="text" inputmode="decimal"></label>${isPortfolio?'':'<label>Riesgo % <input class="risk" type="text" inputmode="decimal" value="1"></label>'}<label>Unidad <select><option>USD</option><option>%</option></select></label></div></header>${isPortfolio?'<p class="portfolio-note"></p>':''}<div class="cards"></div><h3>Curva de rendimiento realizado</h3><div class="chart"><canvas></canvas></div><div class="bars">${['Resultado por día','Resultado por mes','Resultado por año'].map(x=>`<section><h3>${x}</h3><div class="chart"><canvas></canvas></div></section>`).join('')}</div><h3>Calendario interanual</h3><div class="scroll"><table></table></div>`;
+    el.innerHTML=`<header><div><h2></h2><small class="period"></small></div><div><label>Capital <input class="capital" type="text" inputmode="decimal"></label>${isPortfolio?'':'<label>Riesgo % <input class="risk" type="text" inputmode="decimal" value="1"></label>'}<label>Unidad <select><option>USD</option><option>%</option></select></label></div></header>${isPortfolio?'<p class="portfolio-note"></p>':''}<div class="cards"></div><h3>Curva de rendimiento realizado</h3><div class="chart equity-chart"><canvas></canvas></div><div class="bars">${['Resultado por día','Resultado por mes','Resultado por año'].map(x=>`<section><h3>${x}</h3><div class="chart"><canvas></canvas></div></section>`).join('')}</div><h3>Calendario interanual</h3><div class="scroll"><table></table></div>`;
     parent.append(el);
     const cap=el.querySelector('.capital'),ri=el.querySelector('.risk'),unitInput=el.querySelector('select');
     let baseValue=isPortfolio?portfolioControls.base:Number(d.initial),riskValue=1,charts=[];
@@ -136,7 +147,8 @@ function makePanel(d,trades,{parent=root,isPortfolio=false,onRisk,onSelection,ke
         charts.forEach(c=>c.destroy());charts=[];
         const canv=el.querySelectorAll('canvas'),scale=v=>unit==='%'?v/base*100:v,color=isPortfolio?'#ffffff':colorOf(d);
         const common={responsive:true,maintainAspectRatio:false,animation:false,plugins:{legend:{display:false}},scales:{y:{ticks:{color:'#aaa',callback:v=>unit==='%'?pct(v):money(v)},grid:{color:'#ffffff12'}},x:{ticks:{color:'#aaa'},grid:{color:'#ffffff12'}}}};
-        charts.push(new Chart(canv[0],{type:'line',data:{datasets:[{data:points.map(p=>({...p,y:scale(p.y)})),borderColor:color,backgroundColor:isPortfolio?'rgba(255,255,255,.095)':color+'22',fill:{value:scale(low)},pointRadius:0,borderWidth:2.3,stepped:'after'}]},options:{...common,devicePixelRatio:Math.min(4,Math.max(3,window.devicePixelRatio||1)),scales:{...common.scales,x:{type:'linear',min:Date.UTC(new Date(points[0].x).getUTCFullYear(),0,1),max:Date.UTC(new Date(points.at(-1).x).getUTCFullYear()+1,0,1),afterBuildTicks:s=>{s.ticks=[];for(let y=new Date(s.min).getUTCFullYear();y<=new Date(s.max).getUTCFullYear();y++)s.ticks.push({value:Date.UTC(y,0,1)});},ticks:{color:'#aaa',autoSkip:false,maxRotation:0,minRotation:0,callback:v=>new Date(v).getUTCFullYear()}}},plugins:{legend:{display:false},tooltip:{callbacks:{title:a=>new Date(a[0].parsed.x).toISOString().slice(0,10),label:c=>unit==='%'?pct(c.parsed.y):money(c.parsed.y)}}}}}));
+        charts.push(new Chart(canv[0],{type:'line',data:{datasets:[{data:points.map(p=>({...p,y:scale(p.y)})),borderColor:color,backgroundColor:isPortfolio?'rgba(255,255,255,.095)':color+'22',fill:{value:scale(low)},pointRadius:0,borderWidth:2.3,stepped:'after'}]},options:{...common,responsive:!mq.matches,devicePixelRatio:Math.min(4,Math.max(3,window.devicePixelRatio||1)),scales:{...common.scales,x:{type:'linear',min:Date.UTC(new Date(points[0].x).getUTCFullYear(),0,1),max:Date.UTC(new Date(points.at(-1).x).getUTCFullYear()+1,0,1),afterBuildTicks:s=>{s.ticks=[];for(let y=new Date(s.min).getUTCFullYear();y<=new Date(s.max).getUTCFullYear();y++)s.ticks.push({value:Date.UTC(y,0,1)});},ticks:{color:'#aaa',autoSkip:false,maxRotation:0,minRotation:0,callback:v=>new Date(v).getUTCFullYear()}}},plugins:{legend:{display:false},tooltip:{callbacks:{title:a=>new Date(a[0].parsed.x).toISOString().slice(0,10),label:c=>unit==='%'?pct(c.parsed.y):money(c.parsed.y)}}}}}));
+        if(mq.matches){const box=canv[0].parentElement;charts[0].resize(box.clientWidth,box.clientHeight);}
         const years=[...yearly.keys()].sort();
         for(const [i,labels,vals] of [[1,['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'],week],[2,months,mos],[3,years,years.map(y=>yearly.get(y))]])charts.push(new Chart(canv[i],{type:'bar',data:{labels,datasets:[{data:vals.map(scale),backgroundColor:vals.map(v=>v>=0?'#159d88':'#c64e68')}]},options:common}));
         const cell=(v,total=false)=>{
