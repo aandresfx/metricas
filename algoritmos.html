@@ -199,7 +199,7 @@ function addAlgorithm(key,d){
 }
 try{
     const snap=await getDocsFromServer(collection(db,'publicAlgorithms'));
-    const rows=snap.docs.map(x=>({key:x.id,d:x.data()})).sort((a,b)=>a.d.number-b.d.number);
+    const rows=snap.docs.map(x=>({key:x.id,d:x.data()}))     .sort((a,b)=>a.d.number-b.d.number)     .map((row,i)=>({...row,d:{...row.d,number:i+1}}));
     status.textContent=rows.length?'':'Todavía no hay algoritmos publicados.';
     for(const {key,d} of rows){try{addAlgorithm(key,d);}catch(e){console.error(e);status.textContent+=' · Un informe no pudo mostrarse.';}}
     document.querySelector('#portfolioSelector').hidden=!entries.size;
