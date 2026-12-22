@@ -287,11 +287,19 @@ body.auth-locked #accessGate{position:fixed;inset:0;z-index:1000000;background:#
           <label class="block text-sm">Sistema <select id="mcStrategy" onchange="refreshMCSymbols();invalidateMC()" class="block w-full bg-panel p-2 rounded mt-1"></select></label>
           <label class="block text-sm">Instrumento <select id="mcSymbol" class="block w-full bg-panel p-2 rounded mt-1"></select></label>
           <label class="block text-sm">Capital inicial (USD) <input id="mcCapital" type="number" min="0.01" step="any" required class="block w-full bg-panel p-2 rounded mt-1"></label>
-          <label class="block text-sm">Umbral de pérdida sobre capital inicial (%) <input id="mcThreshold" type="number" min="0.01" max="100" step="any" value="10" required class="block w-full bg-panel p-2 rounded mt-1"></label>
+          <label class="block text-sm">Multiplicador de riesgo del portafolio (%) <input id="mcRiskScale" type="number" min="0.000001" step="any" value="100" required class="block w-full bg-panel p-2 rounded mt-1"><span class="text-xs text-gray-400">100% conserva los importes ponderados actuales; 1% utiliza una centésima. No modifica los pesos guardados.</span></label>
+          <label id="mcBlockWrap" class="block text-sm hidden">Días observados consecutivos por bloque <input id="mcBlock" type="number" min="1" max="1000" step="1" value="5" disabled class="block w-full bg-panel p-2 rounded mt-1"><span class="text-xs text-gray-400">1 = días independientes; varios días conservan parcialmente las rachas históricas.</span></label>
+          <label class="block text-sm">Modalidad <select id="mcMode" onchange="updateMCLabel();invalidateMC()" class="block w-full bg-panel p-2 rounded mt-1"><option value="distribution">Distribución de balances</option><option value="recovery">Recuperación · objetivo y límite inferior</option></select></label>
+          <label id="mcThresholdWrap" class="block text-sm">Umbral de pérdida sobre capital inicial (%) <input id="mcThreshold" type="number" min="0.01" max="100" step="any" value="10" required class="block w-full bg-panel p-2 rounded mt-1"></label>
+          <div id="mcBarrierWrap" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label class="block text-sm">Objetivo (USD) <input id="mcTarget" type="number" min="0.01" step="any" disabled required placeholder="10000" class="block w-full bg-panel p-2 rounded mt-1"></label>
+            <label class="block text-sm">Límite inferior (USD) <input id="mcFloor" type="number" min="0" step="any" disabled required placeholder="9020" class="block w-full bg-panel p-2 rounded mt-1"></label>
+            <p class="text-xs text-gray-400 sm:col-span-2">Cada trayectoria se detiene al alcanzar cualquiera de las dos barreras. El saldo se conserva en el cierre observado, sin recortarlo a la barrera.</p>
+          </div>
           <button class="bg-accent rounded p-3 w-full font-bold">Ejecutar simulación</button><p id="mcStatus" role="status" class="text-xs text-gray-400"></p></form>
           <div class="glass-panel p-5"><h3 class="font-bold mb-4">Resumen de resultados</h3><div id="mcResults" class="text-sm text-gray-300">Ejecuta una simulación para ver los resultados.</div></div></div>
           <div id="mcCharts" class="hidden space-y-5"><div class="glass-panel p-5"><h3 class="font-bold mb-3">Trayectorias por percentiles</h3><div style="height:340px"><canvas id="mcPath"></canvas></div></div><div class="glass-panel p-5"><h3 class="font-bold mb-3">Distribución de balances finales</h3><div style="height:280px"><canvas id="mcHistogram"></canvas></div></div></div>
-          <p class="text-xs text-gray-400">Importes netos históricos fijos en USD, sin reinversión ni ajuste por lotaje. Los días conjuntos mantienen la dependencia dentro de cada día, no entre días. Las simulaciones no incluyen equidad flotante, margen ni cambios futuros de mercado.</p>
+          <p class="text-xs text-gray-400">Importes netos históricos ponderados en USD, escalados sin reinversión ni ajuste por lotaje. Los días observados son fechas con movimientos o revisión explícita, no días calendario. Los bloques preservan el orden de días observados dentro de cada bloque y la combinación diaria de sistemas; no reconstruyen períodos sin cobertura. Las barreras se comprueban al cierre de cada paso, no intradía. No se incluyen equidad flotante, margen ni cambios futuros de mercado.</p>
         </div>
         <div id="backupBackdrop" class="calendar-backdrop" role="dialog" aria-modal="true" aria-labelledby="backupTitle" onclick="if(event.target===this)closeBackup()">
 <section class="calendar-modal p-6 space-y-4" style="max-width:620px">
@@ -1152,23 +1160,86 @@ async function readReportFile(file) {
         function setMCOptions(id,options,all){const el=statEl(id),old=el.value;el.replaceChildren(new Option(all,''),...options.map(([v,l])=>new Option(l,v)));if(options.some(([v])=>v===old))el.value=old;}
         function refreshMCSymbols(){const symbols=[...new Set(mcScope().flatMap(d=>d.deals.map(t=>t.symbol).filter(Boolean)))].sort();setMCOptions('mcSymbol',symbols.map(s=>[s,s]),'Todos los instrumentos');const base=capitalBase(mcScope());const el=statEl('mcCapital');if(!el.value||Number(el.value)===mcCapitalAuto){el.value=base>0?base:100000;mcCapitalAuto=Number(el.value);}}
         function refreshMCControls(){setMCOptions('mcStrategy',selected().map(d=>[d.id,nameOf(d)]),'Todas las seleccionadas');refreshMCSymbols();}
-        function updateMCLabel(){statEl('mcStepsLabel').textContent=statEl('mcUnit').value==='day'?'Días observados por simulación':'Operaciones por simulación';}
+        function updateMCLabel(){
+            const day=statEl('mcUnit').value==='day', recovery=statEl('mcMode').value==='recovery';
+            statEl('mcStepsLabel').textContent=day?'Días observados por simulación':'Operaciones por simulación';
+            statEl('mcBlockWrap').classList.toggle('hidden',!day);statEl('mcBlock').disabled=!day;
+            statEl('mcThresholdWrap').classList.toggle('hidden',recovery);statEl('mcThreshold').disabled=recovery;
+            statEl('mcBarrierWrap').classList.toggle('hidden',!recovery);
+            for(const id of ['mcTarget','mcFloor'])statEl(id).disabled=!recovery;
+        }
         function quantile(sorted,p){const i=(sorted.length-1)*p,k=Math.floor(i);return sorted[k]+(sorted[Math.min(k+1,sorted.length-1)]-sorted[k])*(i-k);}
-        function simulateMC(sample,runs,steps,capital,threshold,random=Math.random){
-            const paths=Array.from({length:steps+1},()=>new Float64Array(runs));let ddSum=0,breaches=0,ruins=0,below=0,total=0;const floor=capital*(1-threshold/100);
-            for(let i=0;i<runs;i++){let bal=capital,peak=capital,dd=0,hit=false,ruin=false;paths[0][i]=capital;for(let j=1;j<=steps;j++){bal+=sample[Math.floor(random()*sample.length)];paths[j][i]=bal;peak=Math.max(peak,bal);dd=Math.max(dd,peak-bal);if(bal<=floor)hit=true;if(bal<=0)ruin=true;}ddSum+=dd;breaches+=Number(hit);ruins+=Number(ruin);below+=Number(bal<capital);total+=bal;}
-            const qs=paths.map(a=>{a.sort();return [.05,.25,.5,.75,.95].map(p=>quantile(a,p));});return {qs,final:paths[steps],avgDD:ddSum/runs,breach:breaches/runs,ruin:ruins/runs,loss:below/runs,mean:total/runs};
+        function simulateMC(sample,runs,steps,capital,{floor,target=null,block=1,random=Math.random}){
+            const paths=Array.from({length:steps+1},()=>new Float64Array(runs)), recoveredSteps=[];
+            let ddSum=0,breaches=0,ruins=0,below=0,total=0,recovered=0,failed=0,unresolved=0;
+            const stopping=target!==null;
+            for(let i=0;i<runs;i++){
+                let bal=capital,peak=capital,dd=0,hit=false,ruin=false,stopped=false,cursor=0,left=0;
+                paths[0][i]=capital;
+                for(let j=1;j<=steps;j++){
+                    if(!stopped){
+                        if(!left){cursor=Math.floor(random()*(sample.length-block+1));left=block;}
+                        bal+=sample[cursor++];left--;
+                        peak=Math.max(peak,bal);dd=Math.max(dd,peak-bal);
+                        if(bal<=floor)hit=true;if(bal<=0)ruin=true;
+                        if(stopping&&bal<=floor){failed++;stopped=true;}
+                        else if(stopping&&bal>=target){recovered++;recoveredSteps.push(j);stopped=true;}
+                    }
+                    paths[j][i]=bal;
+                }
+                if(stopping&&!stopped)unresolved++;
+                ddSum+=dd;breaches+=Number(hit);ruins+=Number(ruin);below+=Number(bal<capital);total+=bal;
+            }
+            const qs=paths.map(a=>{a.sort();return [.05,.25,.5,.75,.95].map(p=>quantile(a,p));});
+            recoveredSteps.sort((a,b)=>a-b);
+            return {qs,final:paths[steps],avgDD:ddSum/runs,breach:breaches/runs,ruin:ruins/runs,loss:below/runs,mean:total/runs,recovered,failed,unresolved,medianRecovery:recoveredSteps.length?quantile(recoveredSteps,.5):null};
         }
         function runMonteCarlo(){
-            invalidateMC();const runs=Number(statEl('mcRuns').value),steps=Number(statEl('mcSteps').value),capital=Number(statEl('mcCapital').value),threshold=Number(statEl('mcThreshold').value),sym=statEl('mcSymbol').value,dayMode=statEl('mcUnit').value==='day',ds=mcScope();
-            if(!Number.isInteger(runs)||!Number.isInteger(steps)||runs<100||runs>10000||steps<1||steps>1000||runs*steps>2000000||!Number.isFinite(capital)||capital<=0||threshold<=0||threshold>100){statEl('mcStatus').textContent='Parámetros inválidos o más de 2 millones de pasos. Reduce las simulaciones o el horizonte.';return;}
-            let sample=[];if(dayMode){const days=new Map();for(const t of events(ds)){if(!t.symbol||(sym&&t.symbol!==sym))continue;const day=t.time.slice(0,10);days.set(day,(days.get(day)||0)+t.profit);}for(const d of ds)for(const r of d.reviewed||[]){if(sym&&r.symbol!==sym)continue;const day=r.date.replace(/-/g,".");if(!days.has(day))days.set(day,0);}sample=[...days.values()];}else sample=ds.flatMap(d=>d.trades.filter(t=>dated(t.closeTime)&&(!sym||t.symbol===sym)).map(t=>Number(t.net)));
-            sample=sample.filter(Number.isFinite);if(sample.length<2){statEl('mcStatus').textContent='Se necesitan al menos dos observaciones históricas válidas.';return;}
-            const r=simulateMC(sample,runs,steps,capital,threshold),q=r.qs[steps],money=formatCurrency,pct=v=>(v*100).toFixed(2)+'%';
-            const rows=[...q.map((v,i)=>['Percentil '+[5,25,50,75,95][i],money(v)]),['Balance final medio',money(r.mean)],['Probabilidad de terminar con pérdida',pct(r.loss)],['Probabilidad de tocar el umbral (−'+threshold+'%)',pct(r.breach)],['Probabilidad de balance ≤ 0',pct(r.ruin)],['Drawdown máximo medio de balance',money(r.avgDD)],['Muestra histórica',sample.length+' '+(dayMode?'días observados':'operaciones')],['Simulaciones × horizonte',runs.toLocaleString()+' × '+steps]];
-            statEl('mcResults').innerHTML=rows.map(([k,v],i)=>`<div class="flex justify-between gap-3 border-b border-panel py-2"><span>${escapeHtml(k)}</span><strong style="color:${i<6?((i<5?q[i]:r.mean)<capital?'var(--mc-loss)':(i<5?q[i]:r.mean)>capital?'var(--mc-win)':'inherit'):i<10?'var(--mc-loss)':'inherit'}">${escapeHtml(v)}</strong></div>`).join('');statEl('mcStatus').textContent=sample.length<30?'Advertencia: muestra histórica pequeña; resultados poco robustos.':'Simulación completada. Los percentiles no son límites garantizados.';
+            invalidateMC();
+            const runs=Number(statEl('mcRuns').value),steps=Number(statEl('mcSteps').value),capital=Number(statEl('mcCapital').value),threshold=Number(statEl('mcThreshold').value),sym=statEl('mcSymbol').value,dayMode=statEl('mcUnit').value==='day',ds=mcScope(),scale=Number(statEl('mcRiskScale').value)/100,recovery=statEl('mcMode').value==='recovery',block=dayMode?Number(statEl('mcBlock').value):1;
+            const floor=recovery?Number(statEl('mcFloor').value):capital*(1-threshold/100),target=recovery?Number(statEl('mcTarget').value):null;
+            if(!Number.isInteger(runs)||!Number.isInteger(steps)||runs<100||runs>10000||steps<1||steps>1000||runs*steps>10000000||!Number.isFinite(capital)||capital<=0||!Number.isFinite(scale)||scale<=0||!Number.isInteger(block)||block<1||block>1000||(!recovery&&(!Number.isFinite(threshold)||threshold<=0||threshold>100))||(recovery&&(!statEl('mcFloor').value||!statEl('mcTarget').value||!Number.isFinite(floor)||!Number.isFinite(target)||floor<0||floor>=capital||target<=capital))){
+                statEl('mcStatus').textContent='Parámetros inválidos. En recuperación: límite inferior < capital inicial < objetivo. Máximo 10 millones de pasos.';return;
+            }
+            let sample=[],samplePeriod='';
+            if(dayMode){
+                const days=new Map();
+                for(const t of events(ds)){if(!t.symbol||(sym&&t.symbol!==sym)||!Number.isFinite(t.profit))continue;const day=t.time.slice(0,10);days.set(day,(days.get(day)||0)+t.profit);}
+                for(const d of ds)for(const r of d.reviewed||[]){if(sym&&r.symbol!==sym)continue;const day=r.date.replace(/-/g,".");if(!days.has(day))days.set(day,0);}
+                const sorted=[...days.entries()].sort((a,b)=>a[0].localeCompare(b[0]));
+                sample=sorted.map(([,v])=>v);
+                if(sorted.length)samplePeriod=sorted[0][0]+' → '+sorted[sorted.length-1][0];
+            }else sample=ds.flatMap(d=>d.trades.filter(t=>dated(t.closeTime)&&(!sym||t.symbol===sym)).map(t=>Number(t.net)));
+            sample=sample.filter(Number.isFinite).map(v=>v*scale);
+            if(sample.some(v=>!Number.isFinite(v))||sample.length<2||block>sample.length||sample.some(v=>Math.abs(v)>(Number.MAX_VALUE-capital)/steps/2)){statEl('mcStatus').textContent='Muestra insuficiente o importes inválidos. Reduce la longitud del bloque o revisa los datos y el multiplicador.';return;}
+            const r=simulateMC(sample,runs,steps,capital,{floor,target,block}),q=r.qs[steps],money=formatCurrency,pct=v=>(v*100).toFixed(2)+'%',unit=dayMode?'días observados':'operaciones';
+            const balanceColor=v=>v<capital?'var(--mc-loss)':v>capital?'var(--mc-win)':'inherit';
+            const counts=n=>pct(n/runs)+' ('+n.toLocaleString()+'/'+runs.toLocaleString()+')';
+            const rows=[
+                ...(recovery?[
+                    ['Recuperación antes del límite',counts(r.recovered),'var(--mc-win)'],
+                    ['Límite inferior antes del objetivo',counts(r.failed),'var(--mc-loss)'],
+                    ['Sin alcanzar barreras',counts(r.unresolved),'inherit'],
+                    ['Mediana hasta recuperar (solo éxitos)',r.medianRecovery===null?'—':r.medianRecovery.toLocaleString()+' '+unit,'inherit'],
+                    ['Objetivo / límite inferior',money(target)+' / '+money(floor),'inherit']
+                ]:[]),
+                ...q.map((v,i)=>['Percentil '+[5,25,50,75,95][i],money(v),balanceColor(v)]),
+                ['Balance final medio',money(r.mean),balanceColor(r.mean)],
+                ['Probabilidad de terminar con pérdida',pct(r.loss),'var(--mc-loss)'],
+                ...(!recovery?[['Probabilidad de tocar el umbral',pct(r.breach),'var(--mc-loss)']]:[]),
+                ['Probabilidad de balance ≤ 0',pct(r.ruin),'var(--mc-loss)'],
+                ['Drawdown máximo medio de balance',money(r.avgDD),'var(--mc-loss)'],
+                ['Multiplicador aplicado',statEl('mcRiskScale').value+'%','inherit'],
+                ['Resultado medio por paso de la muestra',money(sample.reduce((a,b)=>a+b,0)/sample.length),'inherit'],
+                ['Muestra histórica',sample.length.toLocaleString()+' '+unit,'inherit'],
+                ...(samplePeriod?[['Período histórico',samplePeriod,'inherit']]:[]),
+                ...(dayMode?[['Longitud de bloque',block+' días observados','inherit']]:[]),
+                ['Simulaciones × horizonte',runs.toLocaleString()+' × '+steps,'inherit']
+            ];
+            statEl('mcResults').innerHTML=rows.map(([k,v,color])=>`<div class="flex justify-between gap-3 border-b border-panel py-2"><span>${escapeHtml(k)}</span><strong class="text-right" style="color:${color}">${escapeHtml(v)}</strong></div>`).join('');
+            statEl('mcStatus').textContent=(sample.length<30||dayMode&&sample.length/block<30?'Advertencia: muestra pequeña en relación con el bloque. ':'Simulación completada. ')+(recovery?'Resultados al primer cruce o al final del horizonte.':'Los percentiles no son límites garantizados.');
             statEl('mcCharts').classList.remove('hidden');const light=['light','lilac'].includes(document.documentElement.dataset.palette),ink=light?'#334155':'#94a3b8',grid=light?'rgba(51,65,85,.13)':'rgba(148,163,184,.12)';const options={responsive:true,maintainAspectRatio:false,animation:false,elements:{line:{borderWidth:1.25}},plugins:{legend:{labels:{color:ink}}},scales:{x:{ticks:{color:ink,maxTicksLimit:12},grid:{color:grid}},y:{ticks:{color:ink},grid:{color:grid}}}};
-            mcPathChart=new Chart(statEl('mcPath'),{type:'line',data:{labels:Array.from({length:steps+1},(_,i)=>i),datasets:[{label:'P5',data:r.qs.map(a=>a[0]),borderColor:'#ef4444',pointRadius:0},{label:'P95',data:r.qs.map(a=>a[4]),borderColor:'#10b981',backgroundColor:'rgba(59,130,246,.12)',fill:'-1',pointRadius:0},{label:'Mediana',data:r.qs.map(a=>a[2]),borderColor:'#3b82f6',pointRadius:0},{label:'Capital inicial',data:r.qs.map(()=>capital),borderColor:'#94a3b8',borderDash:[5,5],pointRadius:0}]},options});
+            mcPathChart=new Chart(statEl('mcPath'),{type:'line',data:{labels:Array.from({length:steps+1},(_,i)=>i),datasets:[{label:'P5',data:r.qs.map(a=>a[0]),borderColor:'#ef4444',pointRadius:0},{label:'P95',data:r.qs.map(a=>a[4]),borderColor:'#10b981',backgroundColor:'rgba(59,130,246,.12)',fill:'-1',pointRadius:0},{label:'Mediana',data:r.qs.map(a=>a[2]),borderColor:'#3b82f6',pointRadius:0},{label:'Capital inicial',data:r.qs.map(()=>capital),borderColor:'#94a3b8',borderDash:[5,5],pointRadius:0},...(recovery?[{label:'Objetivo',data:r.qs.map(()=>target),borderColor:'#10b981',borderDash:[5,5],pointRadius:0},{label:'Límite inferior',data:r.qs.map(()=>floor),borderColor:'#ef4444',borderDash:[5,5],pointRadius:0}]:[])]},options});
             const min=r.final[0],max=r.final[r.final.length-1],bins=min===max?1:30,width=bins===1?1:(max-min)/bins,losses=Array(bins).fill(0),gains=Array(bins).fill(0),even=Array(bins).fill(0);for(const x of r.final)(x<capital?losses:x>capital?gains:even)[Math.min(bins-1,Math.floor((x-min)/width))]++;mcHistChart=new Chart(statEl('mcHistogram'),{type:'bar',data:{labels:losses.map((_,i)=>money(min+i*width)),datasets:[{label:'Pérdidas',data:losses,backgroundColor:'#ef4444'},{label:'Ganancias',data:gains,backgroundColor:'#10b981'},{label:'Igualdad',data:even,backgroundColor:'#94a3b8'}]},options:{...options,scales:{x:{...options.scales.x,stacked:true},y:{...options.scales.y,stacked:true}}}});
         }
         statEl('mcForm').addEventListener('input',invalidateMC);
