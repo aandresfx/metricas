@@ -286,6 +286,11 @@ body.auth-locked #accessGate{position:fixed;inset:0;z-index:1000000;background:#
           <label class="block text-sm"><span id="mcStepsLabel">Operaciones por simulación</span> <input id="mcSteps" type="number" min="1" max="1000" value="100" required class="block w-full bg-panel p-2 rounded mt-1"></label>
           <label class="block text-sm">Sistema <select id="mcStrategy" onchange="refreshMCSymbols();invalidateMC()" class="block w-full bg-panel p-2 rounded mt-1"></select></label>
           <label class="block text-sm">Instrumento <select id="mcSymbol" class="block w-full bg-panel p-2 rounded mt-1"></select></label>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label class="block text-sm">Desde <input id="mcFrom" type="date" class="block w-full bg-panel p-2 rounded mt-1"></label>
+            <label class="block text-sm">Hasta <input id="mcTo" type="date" class="block w-full bg-panel p-2 rounded mt-1"></label>
+          </div>
+          <p class="text-xs text-gray-400">Período histórico de Proyección (fechas inclusive). Deja ambos campos vacíos para utilizar todo el historial.</p>
           <label class="block text-sm">Capital inicial (USD) <input id="mcCapital" type="number" min="0.01" step="any" required class="block w-full bg-panel p-2 rounded mt-1"></label>
           <label class="block text-sm">Multiplicador de riesgo del portafolio (%) <input id="mcRiskScale" type="number" min="0.000001" step="any" value="100" required class="block w-full bg-panel p-2 rounded mt-1"><span class="text-xs text-gray-400">100% conserva los importes ponderados actuales; 1% utiliza una centésima. No modifica los pesos guardados.</span></label>
           <label id="mcBlockWrap" class="block text-sm hidden">Días observados consecutivos por bloque <input id="mcBlock" type="number" min="1" max="1000" step="1" value="5" disabled class="block w-full bg-panel p-2 rounded mt-1"><span class="text-xs text-gray-400">1 = días independientes; varios días conservan parcialmente las rachas históricas.</span></label>
@@ -1201,15 +1206,23 @@ async function readReportFile(file) {
             if(!Number.isInteger(runs)||!Number.isInteger(steps)||runs<100||runs>10000||steps<1||steps>1000||runs*steps>10000000||!Number.isFinite(capital)||capital<=0||!Number.isFinite(scale)||scale<=0||!Number.isInteger(block)||block<1||block>1000||(!recovery&&(!Number.isFinite(threshold)||threshold<=0||threshold>100))||(recovery&&(!statEl('mcFloor').value||!statEl('mcTarget').value||!Number.isFinite(floor)||!Number.isFinite(target)||floor<0||floor>=capital||target<=capital))){
                 statEl('mcStatus').textContent='Parámetros inválidos. En recuperación: límite inferior < capital inicial < objetivo. Máximo 10 millones de pasos.';return;
             }
+            const from=statEl('mcFrom').value,to=statEl('mcTo').value;
+            if(from&&to&&from>to){statEl('mcStatus').textContent='La fecha Desde no puede ser posterior a Hasta.';return;}
+            const inPeriod=t=>{const day=String(t||'').slice(0,10).replace(/\./g,'-');return (!from||day>=from)&&(!to||day<=to);};
             let sample=[],samplePeriod='';
             if(dayMode){
                 const days=new Map();
-                for(const t of events(ds)){if(!t.symbol||(sym&&t.symbol!==sym)||!Number.isFinite(t.profit))continue;const day=t.time.slice(0,10);days.set(day,(days.get(day)||0)+t.profit);}
-                for(const d of ds)for(const r of d.reviewed||[]){if(sym&&r.symbol!==sym)continue;const day=r.date.replace(/-/g,".");if(!days.has(day))days.set(day,0);}
+                for(const t of events(ds)){if(!t.symbol||(sym&&t.symbol!==sym)||!Number.isFinite(t.profit)||!inPeriod(t.time))continue;const day=t.time.slice(0,10);days.set(day,(days.get(day)||0)+t.profit);}
+                for(const d of ds)for(const r of d.reviewed||[]){if((sym&&r.symbol!==sym)||!inPeriod(r.date))continue;const day=r.date.replace(/-/g,".");if(!days.has(day))days.set(day,0);}
                 const sorted=[...days.entries()].sort((a,b)=>a[0].localeCompare(b[0]));
                 sample=sorted.map(([,v])=>v);
                 if(sorted.length)samplePeriod=sorted[0][0]+' → '+sorted[sorted.length-1][0];
-            }else sample=ds.flatMap(d=>d.trades.filter(t=>dated(t.closeTime)&&(!sym||t.symbol===sym)).map(t=>Number(t.net)));
+            }else{
+                const trades=ds.flatMap(d=>d.trades.filter(t=>dated(t.closeTime)&&(!sym||t.symbol===sym)&&inPeriod(t.closeTime))).filter(t=>Number.isFinite(Number(t.net)));
+                sample=trades.map(t=>Number(t.net));
+                const dates=trades.map(t=>t.closeTime.slice(0,10).replace(/-/g,'.')).sort();
+                if(dates.length)samplePeriod=dates[0]+' → '+dates[dates.length-1];
+            }
             sample=sample.filter(Number.isFinite).map(v=>v*scale);
             if(sample.some(v=>!Number.isFinite(v))||sample.length<2||block>sample.length||sample.some(v=>Math.abs(v)>(Number.MAX_VALUE-capital)/steps/2)){statEl('mcStatus').textContent='Muestra insuficiente o importes inválidos. Reduce la longitud del bloque o revisa los datos y el multiplicador.';return;}
             const r=simulateMC(sample,runs,steps,capital,{floor,target,block}),q=r.qs[steps],money=formatCurrency,pct=v=>(v*100).toFixed(2)+'%',unit=dayMode?'días observados':'operaciones';
@@ -1232,6 +1245,7 @@ async function readReportFile(file) {
                 ['Multiplicador aplicado',statEl('mcRiskScale').value+'%','inherit'],
                 ['Resultado medio por paso de la muestra',money(sample.reduce((a,b)=>a+b,0)/sample.length),'inherit'],
                 ['Muestra histórica',sample.length.toLocaleString()+' '+unit,'inherit'],
+                ['Filtro de fechas',(from||'Inicio del historial')+' → '+(to||'Fin del historial'),'inherit'],
                 ...(samplePeriod?[['Período histórico',samplePeriod,'inherit']]:[]),
                 ...(dayMode?[['Longitud de bloque',block+' días observados','inherit']]:[]),
                 ['Simulaciones × horizonte',runs.toLocaleString()+' × '+steps,'inherit']
