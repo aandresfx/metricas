@@ -201,7 +201,7 @@ body.auth-locked #accessGate{position:fixed;inset:0;z-index:1000000;background:#
         </div>
         <div id="dashboard" class="hidden space-y-8"><div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4" id="kpiGrid"></div>
             <section id="weightOptimizer" class="glass-panel p-5 space-y-3">
-              <div class="flex flex-wrap items-center gap-3"><h3 class="text-lg font-semibold mr-auto">Sopesado sugerido</h3><button id="optRun" class="bg-accent px-4 py-2 rounded" onclick="runWeightOptimizer()">Optimizar pesos</button></div>
+              <div class="flex flex-wrap items-center gap-3"><h3 class="text-lg font-semibold mr-auto">Sopesado sugerido</h3><button type="button" class="bg-panel px-4 py-2 rounded" onclick="exportLaboratorio()">Exportar para laboratorio</button><button id="optRun" class="bg-accent px-4 py-2 rounded" onclick="runWeightOptimizer()">Optimizar pesos</button></div>
               <div class="flex flex-wrap items-end gap-3 text-sm">
                 <label>Desde <input id="optFrom" type="number" placeholder="Automático" class="bg-panel p-2 rounded w-28" onchange="invalidateOptimizer()"></label>
                 <label>Hasta <input id="optTo" type="number" placeholder="Automático" class="bg-panel p-2 rounded w-28" onchange="invalidateOptimizer()"></label>
@@ -1665,6 +1665,43 @@ function renderAlgoCatalog(){
         }
         let optGeneration=0,optSelection=null,optChart=null;
         function invalidateOptimizer(){optGeneration++;optSelection=null;optChart?.destroy();optChart=null;M('optPreview')?.classList?.add('hidden');const root=M('optResults');if(root)root.innerHTML='';const status=M('optStatus');if(status)status.textContent='Solo algoritmos activos no ocultos; pesos no crecientes según el orden de los sistemas.';if(M('optRun'))M('optRun').disabled=false;}
+        function exportLaboratorio(){
+            try {
+                const raw=optimizerSources();
+                if(raw.length<2)throw Error('Selecciona al menos dos algoritmos.');
+                if(M('capitalMode').value!=='shared')throw Error('Selecciona capital compartido.');
+                const base=capitalBase(raw.map(effectiveReport));
+                if(!(base>0))throw Error('Capital compartido inválido.');
+                const systems=raw.map(r=>{
+                    const d=effectiveReport(r), ref=exposureRef(r), cov=coverage(d), exp=exposureSeries(r);
+                    if(!(ref>0&&d.initial>0))throw Error('Confirma EXP y capital original de '+nameOf(r));
+                    if(!cov.declared)throw Error('Falta cobertura declarada de '+nameOf(r));
+                    const daily=new Map(), deals=[];
+                    for(const t of d.deals){
+                        if(t.type==='balance')continue;
+                        const ms=exposureStamp(t.time), pnl=Number(t.profit);
+                        if(!Number.isFinite(ms)||!Number.isFinite(pnl))throw Error('Movimiento inválido: '+nameOf(r));
+                        const day=String(t.time).slice(0,10).replaceAll('.','-');
+                        daily.set(day,(daily.get(day)||0)+pnl);
+                        deals.push([ms,pnl]);
+                    }
+                    return {id:r.id,name:nameOf(r),provider:d.dataProvider||null,initial_capital:d.initial,
+                        reference_risk_pct:ref,current_weight_pct:exposureWeight(r),original_multiplier:weightFactor(r),
+                        coverage:{first:cov.first.replaceAll('.','-'),last:cov.last.replaceAll('.','-')},
+                        time_offset_hours:Number(r.timeOffset)||0,
+                        daily_pnl_original:[...daily].sort((a,b)=>a[0].localeCompare(b[0])),
+                        deals_original:deals,trade_count:d.trades.length,
+                        exposure:exp?{first_ms:exp.first,last_ms_exclusive:exp.last,shift_ms:exp.shift,events:exp.events}:null};
+                });
+                const payload={schema:'metricas.laboratorio.v1',exported_at:new Date().toISOString(),capital:base,
+                    pnl_units:'original_report_currency',daily_basis:'report_clock_unshifted',
+                    normalization:'pnl / initial_capital / reference_risk_pct * weight_pct * capital',
+                    exposure_basis:'nominal_open_position_count_not_current_stop_risk',systems};
+                const url=URL.createObjectURL(new Blob([JSON.stringify(payload)],{type:'application/json'}));
+                const a=document.createElement('a');a.href=url;a.download='Metricas_Laboratorio_'+new Date().toISOString().slice(0,10)+'.json';
+                document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+            }catch(e){alert('Exportación: '+e.message);}
+        }
         function optimizerSources(){return loadedData.filter(d=>!d.manual&&!d.hidden&&d.selected!==false&&systemVisible(d));}
         function optStats(values,months,a,b){
             let net=0,peak=0,dd=0,prevMonth=-1,monthly=0,ms=0,mss=0,count=0;
