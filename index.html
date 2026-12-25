@@ -218,7 +218,16 @@ body.auth-locked #accessGate{position:fixed;inset:0;z-index:1000000;background:#
             <!-- kpiGrid movido -->
             <div class="glass-panel p-6">
                     <h3 class="text-lg font-semibold mb-4">Curva de rendimiento realizado</h3>
-                    <div class="flex flex-wrap gap-2 mb-3"><select id="curveMode" onchange="syncCurveControls(this)" class="bg-panel p-2 rounded text-sm"><option value="both">Ambas</option><option value="individual">Individuales</option><option value="combined">Combinada</option></select><select id="curveUnit" onchange="syncCurveControls(this)" class="bg-panel p-2 rounded text-sm"><option value="usd">USD</option><option value="pct">%</option></select></div><div class="equity-frame"><canvas id="equityChart"></canvas></div>
+                    <div class="flex flex-wrap gap-2 mb-3"><select id="curveMode" onchange="syncCurveControls(this)" class="bg-panel p-2 rounded text-sm"><option value="both">Ambas</option><option value="individual">Individuales</option><option value="combined">Combinada</option></select><select id="curveUnit" onchange="syncCurveControls(this)" class="bg-panel p-2 rounded text-sm"><option value="usd">USD</option><option value="pct">%</option></select></div><div class="flex flex-wrap items-center gap-2 mb-3 text-sm" id="curvePeriods">
+<button type="button" data-period="0" onclick="setCurvePeriod(0)" class="bg-panel px-3 py-2 rounded">TOTAL</button>
+<button type="button" data-period="24" onclick="setCurvePeriod(24)" class="bg-panel px-3 py-2 rounded">2A</button>
+<button type="button" data-period="12" onclick="setCurvePeriod(12)" class="bg-panel px-3 py-2 rounded">1A</button>
+<button type="button" data-period="6" onclick="setCurvePeriod(6)" class="bg-panel px-3 py-2 rounded">6M</button>
+<button type="button" data-period="1" onclick="setCurvePeriod(1)" class="bg-panel px-3 py-2 rounded">1M</button>
+<label>Desde <input id="curveFrom" type="date" class="bg-panel p-2 rounded" onchange="customCurvePeriod()"></label>
+<label>Hasta <input id="curveTo" type="date" class="bg-panel p-2 rounded" onchange="customCurvePeriod()"></label>
+<label class="flex items-center gap-2"><input id="curveRebase" type="checkbox" checked onchange="updateEquityChart()"> Reiniciar desde cero</label>
+<span id="curvePeriodStatus" role="status" class="text-xs text-gray-400"></span></div><div class="equity-frame"><canvas id="equityChart"></canvas></div>
                 </div>
             <div class="period-charts">
 <section class="glass-panel p-4 min-w-0"><h3 class="font-semibold mb-3">Resultado por día de la semana</h3><div style="height:260px"><canvas id="weekdayChart"></canvas></div></section><section class="glass-panel p-4 min-w-0"><h3 class="font-semibold mb-3">Resultado por mes del año</h3><div style="height:260px"><canvas id="monthResultChart"></canvas></div></section><section class="glass-panel p-4 min-w-0"><h3 class="font-semibold mb-3">Resultado por año</h3><div style="height:260px"><canvas id="yearResultChart"></canvas></div></section></div>
@@ -865,7 +874,7 @@ async function readReportFile(file) {
                 if(!first||!last)continue;
                 let low=Infinity;for(const p of ds.data)if(Number.isFinite(p.y))low=Math.min(low,p.y);
                 if(!Number.isFinite(low))continue;
-                const {ctx,chartArea:a}=chart,base=chart.scales.y.getPixelForValue(low);
+                const {ctx,chartArea:a}=chart,base=chart.scales.y.getPixelForValue(chart.canvas.id==='equityChart'&&chart.$mainCurveZero?0:low);
                 if(!a||!Number.isFinite(base))continue;
                 ctx.save();ctx.beginPath();ctx.rect(a.left,a.top,a.right-a.left,a.bottom-a.top);ctx.clip();
                 ctx.beginPath();meta.dataset.path(ctx);ctx.lineTo(last.x,base);ctx.lineTo(first.x,base);ctx.closePath();
@@ -896,16 +905,43 @@ async function readReportFile(file) {
             }
         };
 
+        let curvePeriodMonths=0;
+        function setCurvePeriod(months){curvePeriodMonths=months;M('curveFrom').value='';M('curveTo').value='';updateEquityChart();}
+        function customCurvePeriod(){curvePeriodMonths=null;updateEquityChart();}
+        function curveSubtractMonths(t,n){const d=new Date(t),day=d.getUTCDate();d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()-n);d.setUTCDate(Math.min(day,new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate()));return d.getTime();}
+        function clipMainCurve(data,start,end,rebase){
+            if(!data.length||end<data[0].x)return [];
+            let previous=0;for(const p of data){if(p.x>=start)break;previous=p.y;}
+            const offset=rebase?previous:0;
+            const result=data.filter(p=>p.x>=start&&p.x<=end).map(p=>({x:p.x,y:p.y-offset}));
+            if(start>=data[0].x)result.unshift({x:start,y:previous-offset});
+            if(result.length&&result.at(-1).x<end)result.push({x:end,y:result.at(-1).y});
+            return result;
+        }
         function updateEquityChart() {
             const ds=selected();if(!ds.length)return;
             const mode=document.getElementById('curveMode').value, pct=document.getElementById('curveUnit').value==='pct';
             const times=[...new Set(events(ds).map(t=>t.time))].sort();
             const stamp=t=>Date.parse(t.replace(/\./g,'-').replace(' ','T')+'Z');
             const datasets=[];
+            const lastStamp=times.length?stamp(times.at(-1)):NaN;
+            const dayEnd=Number.isFinite(lastStamp)?Math.floor(lastStamp/86400000)*86400000+86399999:NaN;
+            if(curvePeriodMonths>0&&Number.isFinite(dayEnd)){
+                M('curveFrom').value=new Date(curveSubtractMonths(dayEnd,curvePeriodMonths)).toISOString().slice(0,10);
+                M('curveTo').value=new Date(dayEnd).toISOString().slice(0,10);
+            }
+            const from=M('curveFrom').value,to=M('curveTo').value,rebase=M('curveRebase').checked;
+            const start=from?Date.parse(from+'T00:00:00Z'):-Infinity,end=to?Date.parse(to+'T23:59:59.999Z'):Infinity;
+            const valid=start<=end;
+            M('curvePeriodStatus').textContent=valid?'':'La fecha inicial debe preceder a la final.';
+            document.querySelectorAll('#curvePeriods [data-period]').forEach(b=>{const active=curvePeriodMonths!==null&&Number(b.dataset.period)===curvePeriodMonths;b.style.background=active?'#196b60':'';b.setAttribute('aria-pressed',String(active));});
+            if(!valid)return;
+            const limited=!!(from||to);
             function add(label,group,color,base){
                 const rows=curveRows(group);
-                const data=rows.map(r=>({x:stamp(r.time),y:pct?(base>0?r.acc/base*100:null):r.acc})).filter(r=>Number.isFinite(r.x));
+                let data=rows.map(r=>({x:stamp(r.time),y:pct?(base>0?r.acc/base*100:null):r.acc})).filter(r=>Number.isFinite(r.x));
                 anchorCurve(data,group);
+                if(limited)data=clipMainCurve(data,start,end,rebase);
                 datasets.push({label,data,borderColor:color,pointRadius:0,borderWidth:1.25,borderCapStyle:'round',borderJoinStyle:'round',stepped:'after',tension:0,fill:false});
             }
             if(mode!=='combined')ds.forEach(d=>add(nameOf(d),[d],systemColor(d),d.initial));
@@ -913,8 +949,14 @@ async function readReportFile(file) {
             const canvas=document.getElementById('equityChart');
             if(equityChart)equityChart.destroy();
             const first=Math.min(...datasets.filter(d=>d.data.length).map(d=>d.data[0].x)), last=times.length?stamp(times[times.length-1]):first;
-            const {min,max}=curveYearBounds(first,last);
-            const chart=new Chart(canvas,{type:'line',data:{datasets},plugins:[curveAreaPlugin],options:{responsive:true,maintainAspectRatio:false,devicePixelRatio:curvePixelRatio(),animation:false,normalized:false,parsing:false,interaction:{mode:'nearest',intersect:false},plugins:{legend:{labels:{color:'#94a3b8'}},tooltip:{callbacks:{title:items=>items.length?new Date(items[0].parsed.x).toISOString().slice(0,19).replace('T',' '):'',label:c=>c.dataset.label+': '+(pct?c.parsed.y.toFixed(2)+'%':formatCurrency(c.parsed.y))}}},scales:{x:{type:'linear',min,max,afterBuildTicks:semesterTicks,ticks:{autoSkip:false,maxRotation:0,minRotation:0,color:'#94a3b8',callback:v=>new Date(v).getUTCMonth()===0?String(new Date(v).getUTCFullYear()):''},grid:{color:ctx=>new Date(ctx.tick.value).getUTCMonth()===6?'rgba(148,163,184,.09)':'rgba(148,163,184,.20)',lineWidth:1}},y:{ticks:{color:'#94a3b8',callback:v=>pct?v+'%':formatCurrency(v)},grid:{color:'#1e293b'}}}}});
+            let {min,max}=curveYearBounds(first,last);
+            if(limited){min=from?start:(Number.isFinite(first)?first:undefined);max=to?end:(Number.isFinite(last)?last:undefined);if(Number.isFinite(min)&&Number.isFinite(max)&&min>=max){min=undefined;max=undefined;}}
+            const span=max-min;
+            const short=limited&&Number.isFinite(span)&&span<3*365.25*86400000;
+            const dateLabel=v=>{const d=new Date(v);return short?d.toLocaleDateString('es-AR',{timeZone:'UTC',...(span<=100*86400000?{day:'numeric',month:'short'}:{month:'short',year:'2-digit'})}):d.getUTCMonth()===0?String(d.getUTCFullYear()):'';};
+            const chart=new Chart(canvas,{type:'line',data:{datasets},plugins:[curveAreaPlugin],options:{responsive:true,maintainAspectRatio:false,devicePixelRatio:curvePixelRatio(),animation:false,normalized:false,parsing:false,interaction:{mode:'nearest',intersect:false},plugins:{legend:{labels:{color:'#94a3b8'}},tooltip:{callbacks:{title:items=>items.length?new Date(items[0].parsed.x).toISOString().slice(0,19).replace('T',' '):'',label:c=>c.dataset.label+': '+(pct?c.parsed.y.toFixed(2)+'%':formatCurrency(c.parsed.y))}}},scales:{x:{type:'linear',min,max,afterBuildTicks:short?undefined:semesterTicks,ticks:{autoSkip:short,maxTicksLimit:12,maxRotation:0,minRotation:0,color:'#94a3b8',callback:dateLabel},grid:{color:ctx=>new Date(ctx.tick.value).getUTCMonth()===6?'rgba(148,163,184,.09)':'rgba(148,163,184,.20)',lineWidth:1}},y:{ticks:{color:'#94a3b8',callback:v=>pct?v+'%':formatCurrency(v)},grid:{color:'#1e293b'}}}}});
+            chart.$mainCurveZero=limited&&rebase;
+            if(chart.$mainCurveZero)chart.update('none');
             equityChart=chart;
         }
         const extraPeriodCharts = {};
