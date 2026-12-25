@@ -918,6 +918,32 @@ async function readReportFile(file) {
             if(result.length&&result.at(-1).x<end)result.push({x:end,y:result.at(-1).y});
             return result;
         }
+        function curveTextColor(){return ['light','lilac'].includes(document.documentElement.dataset.palette)?'#263247':'#e2e8f0';}
+        const mainCurveVisual={
+            id:'metricasMainCurveVisual',
+            beforeDatasetsDraw(chart){
+                const {ctx,chartArea:a}=chart;if(!a)return;
+                const combined=chart.data.datasets.findIndex(d=>d.label==='Combinada');
+                const indices=combined>=0?[combined]:chart.data.datasets.length===1?[0]:[];
+                for(const i of indices){
+                    if(!chart.isDatasetVisible(i))continue;
+                    const meta=chart.getDatasetMeta(i),ds=chart.data.datasets[i],pts=meta.data;
+                    const first=pts.find(p=>!p.skip),last=[...pts].reverse().find(p=>!p.skip);
+                    if(!first||!last||typeof meta.dataset?.path!=='function')continue;
+                    const base=chart.scales.y.getPixelForValue(0);
+                    const gradient=ctx.createLinearGradient(0,a.top,0,a.bottom);
+                    if(/^#[0-9a-f]{6}$/i.test(ds.borderColor)){gradient.addColorStop(0,ds.borderColor+'E6');gradient.addColorStop(1,ds.borderColor+'30');}else{gradient.addColorStop(0,ds.borderColor);gradient.addColorStop(1,'transparent');}
+                    ctx.save();ctx.beginPath();ctx.rect(a.left,a.top,a.right-a.left,a.bottom-a.top);ctx.clip();
+                    ctx.beginPath();meta.dataset.path(ctx);ctx.lineTo(last.x,base);ctx.lineTo(first.x,base);ctx.closePath();ctx.fillStyle=gradient;ctx.fill();ctx.restore();
+                }
+            },
+            afterDatasetsDraw(chart){
+                const active=chart.tooltip?.getActiveElements()||[];if(!active.length)return;
+                const {ctx,chartArea:a}=chart,p=active[0].element;if(!a||p.x<a.left||p.x>a.right)return;
+                ctx.save();ctx.strokeStyle='rgba(148,163,184,.7)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(p.x,a.top);ctx.lineTo(p.x,a.bottom);ctx.stroke();
+                for(const item of active){const q=item.element,col=chart.data.datasets[item.datasetIndex].borderColor;ctx.fillStyle=col;ctx.globalAlpha=.25;ctx.beginPath();ctx.arc(q.x,q.y,9,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;ctx.beginPath();ctx.arc(q.x,q.y,4.5,0,Math.PI*2);ctx.fill();}ctx.restore();
+            }
+        };
         function updateEquityChart() {
             const ds=selected();if(!ds.length)return;
             const mode=document.getElementById('curveMode').value, pct=document.getElementById('curveUnit').value==='pct';
@@ -942,7 +968,7 @@ async function readReportFile(file) {
                 let data=rows.map(r=>({x:stamp(r.time),y:pct?(base>0?r.acc/base*100:null):r.acc})).filter(r=>Number.isFinite(r.x));
                 anchorCurve(data,group);
                 if(limited)data=clipMainCurve(data,start,end,rebase);
-                datasets.push({label,data,borderColor:color,pointRadius:0,borderWidth:1.25,borderCapStyle:'round',borderJoinStyle:'round',stepped:'after',tension:0,fill:false});
+                datasets.push({label,data,borderColor:color,pointRadius:0,borderWidth:mode==='both'||mode==='individual'?0.8:0,borderCapStyle:'round',borderJoinStyle:'round',stepped:false,tension:0,fill:false,pointHoverRadius:5,pointHoverBorderWidth:4,pointHoverBorderColor:color+'55',pointHoverBackgroundColor:color});
             }
             if(mode!=='combined')ds.forEach(d=>add(nameOf(d),[d],systemColor(d),d.initial));
             if(mode!=='individual'&&(ds.length>1||mode==='combined'))add('Combinada',ds,'#f8fafc',capitalBase(ds));
@@ -954,7 +980,7 @@ async function readReportFile(file) {
             const span=max-min;
             const short=limited&&Number.isFinite(span)&&span<3*365.25*86400000;
             const dateLabel=v=>{const d=new Date(v);return short?d.toLocaleDateString('es-AR',{timeZone:'UTC',...(span<=100*86400000?{day:'numeric',month:'short'}:{month:'short',year:'2-digit'})}):d.getUTCMonth()===0?String(d.getUTCFullYear()):'';};
-            const chart=new Chart(canvas,{type:'line',data:{datasets},plugins:[curveAreaPlugin],options:{responsive:true,maintainAspectRatio:false,devicePixelRatio:curvePixelRatio(),animation:false,normalized:false,parsing:false,interaction:{mode:'nearest',intersect:false},plugins:{legend:{labels:{color:'#94a3b8'}},tooltip:{callbacks:{title:items=>items.length?new Date(items[0].parsed.x).toISOString().slice(0,19).replace('T',' '):'',label:c=>c.dataset.label+': '+(pct?c.parsed.y.toFixed(2)+'%':formatCurrency(c.parsed.y))}}},scales:{x:{type:'linear',min,max,afterBuildTicks:short?undefined:semesterTicks,ticks:{autoSkip:short,maxTicksLimit:12,maxRotation:0,minRotation:0,color:'#94a3b8',callback:dateLabel},grid:{color:ctx=>new Date(ctx.tick.value).getUTCMonth()===6?'rgba(148,163,184,.09)':'rgba(148,163,184,.20)',lineWidth:1}},y:{ticks:{color:'#94a3b8',callback:v=>pct?v+'%':formatCurrency(v)},grid:{color:'#1e293b'}}}}});
+            const chart=new Chart(canvas,{type:'line',data:{datasets},plugins:[mainCurveVisual],options:{responsive:true,maintainAspectRatio:false,devicePixelRatio:curvePixelRatio(),animation:false,normalized:false,parsing:false,interaction:{mode:'nearest',axis:'x',intersect:false},plugins:{legend:{labels:{color:'#94a3b8'}},tooltip:{displayColors:false,backgroundColor:getComputedStyle(document.documentElement).getPropertyValue('--surface-card').trim(),titleColor:curveTextColor(),bodyColor:curveTextColor(),borderColor:'#8491a3',borderWidth:1,padding:12,cornerRadius:4,caretSize:7,callbacks:{title:items=>items.length?new Date(items[0].parsed.x).toLocaleString('es-AR',{timeZone:'UTC',day:'numeric',month:'numeric',year:'numeric',hour:'2-digit',minute:'2-digit'}):'',label:c=>(datasets.length===1?'Retorno':c.dataset.label)+': '+(pct?c.parsed.y.toFixed(2)+'%':formatCurrency(c.parsed.y))}}},scales:{x:{type:'linear',min,max,afterBuildTicks:short?undefined:semesterTicks,ticks:{autoSkip:short,maxTicksLimit:12,maxRotation:0,minRotation:0,color:'#94a3b8',callback:dateLabel},grid:{display:false}},y:{ticks:{color:'#94a3b8',callback:v=>pct?v+'%':formatCurrency(v)},grid:{color:'rgba(148,163,184,.18)'}}}}});
             chart.$mainCurveZero=limited&&rebase;
             if(chart.$mainCurveZero)chart.update('none');
             equityChart=chart;
